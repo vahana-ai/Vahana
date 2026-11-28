@@ -41,12 +41,23 @@ def llama():
     for name, text in PROMPTS.items():
         f = os.path.join(tmp, name + ".txt")
         open(f, "w", encoding="utf-8", newline="").write(text)
-        r = subprocess.run([exe, "-m", a.gguf, "-ngl", a.ngl, *(["--n-cpu-moe", a.ncmoe] if a.ngl != "0" else []),
-                            "-t", a.threads, "-f", f, "-n", "96", "--temp", "0", "-no-cnv"], capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=1800)
-        log = r.stdout + r.stderr
-        pe = re.search(r"prompt eval time =\s*([\d.]+) ms", log)
-        ev = re.search(r" eval time =\s*[\d.]+ ms /\s*\d+ runs.*?([\d.]+) tokens per second", log)
+        while True:
+            r = subprocess.run([exe, "-m", a.gguf, "-ngl", a.ngl, *(["--n-cpu-moe", a.ncmoe] if a.ngl != "0" else []),
+                                "-t", a.threads, "-f", f, "-n", "96", "--temp", "0", "-no-cnv"], capture_output=True,
+                               text=True, encoding="utf-8", errors="replace", timeout=1800)
+            log = r.stdout + r.stderr
+            pe = re.search(r"prompt eval time =\s*([\d.]+) ms", log)
+            ev = re.search(r" eval time =\s*[\d.]+ ms /\s*\d+ runs.*?([\d.]+) tokens per second", log)
+            if pe and ev:
+                break
+            # A full completion needs more GPU memory than llama-bench's tuning run (its context and KV cache), so the
+            # tuned --n-cpu-moe can be one step too few here. Move 4 more layers' experts to the CPU and retry; the
+            # setting used is reported.
+            if a.ngl == "0" or int(a.ncmoe) >= 64:
+                sys.exit(f"llama.cpp run failed (exit {r.returncode}):\n{log[-3000:]}")
+            print(f"  llama.cpp did not complete at --n-cpu-moe {a.ncmoe}; trying {int(a.ncmoe) + 4}:\n    "
+                  + "\n    ".join(log.strip().splitlines()[-4:]), flush=True)
+            a.ncmoe = str(int(a.ncmoe) + 4)
         out[name] = {"decode": float(ev.group(1)), "ttft": float(pe.group(1)) / 1e3}
     return out
 
@@ -79,6 +90,7 @@ for name, runs in res.items():
     tt = [v["ttft"] for r in runs for v in r.values()]
     summary[name] = {"runs": runs, "decode_median": statistics.median(dec), "decode_min": min(dec),
                      "decode_max": max(dec), "ttft_median": statistics.median(tt)}
+summary["llama_n_cpu_moe_used"] = a.ncmoe
 summary["decode_ratio_of_medians"] = round(summary["vahana"]["decode_median"] / summary["llama.cpp"]["decode_median"], 3)
 summary["ttft_ratio_of_medians"] = round(summary["llama.cpp"]["ttft_median"] / summary["vahana"]["ttft_median"], 3)
 print(json.dumps({k: v for k, v in summary.items() if k not in ("llama.cpp", "vahana")}
