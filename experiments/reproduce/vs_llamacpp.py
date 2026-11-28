@@ -209,7 +209,7 @@ def bench(n, t, timeout=900):
 threads = str(M.get("physical_cores") or max(1, (os.cpu_count() or 2) // 2))
 ngl = "99" if GPU or SYSTEM == "Darwin" else "0"
 best = ("0", None)
-if ngl != "0" and SYSTEM != "Darwin":
+if ngl != "0":                  # on a Mac too: Metal holds attention, --n-cpu-moe keeps experts in plain memory
     print(f"\ntuning llama.cpp: --n-cpu-moe sweep (-t {threads})", flush=True)
     # From the most layers on the GPU to the fewest: settings that do not fit fail fast at load, the first that fits
     # is usually near the best, and the sweep stops once a setting is slower than the best so far. (Starting from
