@@ -130,7 +130,7 @@ Vahana finds the experts by structure (transformers' `experts(hidden, indices, w
 - **CPU:** x86-64 (AVX-512 fastest, AVX2, or plain) and ARM64 (NEON). Wheels: Linux x86-64 / arm64, Windows x86-64, macOS arm64. CI runs the selftest on each, under every instruction set.
 - **Checkpoints:**
   - BF16;
-  - 4-bit GPTQ in compressed-tensors pack-quantized format (for example RedHatAI's `w4a16` models), run exactly.
+  - 4-bit GPTQ in compressed-tensors pack-quantized format, with bf16 or fp16 group scales (for example RedHatAI's `w4a16` models), run exactly.
   - FP8 and MXFP4 checkpoints are not yet supported.
 - **Hybrid linear-attention models** decode eagerly (no CUDA graph).
 - **Speculative decoding is exact but rarely faster for batch-1 MoE:** each drafted token routes to new experts ([why](https://github.com/vahana-ai/Vahana/blob/main/docs/benchmarks.md#what-did-not-work)).

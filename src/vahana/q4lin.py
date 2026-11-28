@@ -23,7 +23,7 @@ from .twinlin import _tree16
 
 
 @triton.jit
-def _lin_q4(x, rec, y, K, R, RB, BR: tl.constexpr, GS: tl.constexpr, U: tl.constexpr = 1):
+def _lin_q4(x, rec, y, K, R, RB, BR: tl.constexpr, GS: tl.constexpr, U: tl.constexpr = 1, F16: tl.constexpr = False):
     rows = tl.program_id(0).to(tl.int64) * BR + tl.arange(0, BR).to(tl.int64)
     t = tl.program_id(1).to(tl.int64)
     ln = tl.arange(0, 16)
@@ -35,7 +35,7 @@ def _lin_q4(x, rec, y, K, R, RB, BR: tl.constexpr, GS: tl.constexpr, U: tl.const
     for k0 in range(0, K, 32 * U):
         for u in tl.static_range(U):
             kk = k0 + 32 * u
-            wlo, whi = _q4w(rec, rows, RB, kk, K, GS)
+            wlo, whi = _q4w(rec, rows, RB, kk, K, GS, F16)
             wlo = wlo.to(tl.bfloat16).to(tl.float32)          # the weight 1.3 stored: bf16(q * s), round to nearest even
             whi = whi.to(tl.bfloat16).to(tl.float32)
             acc = tl.fma(wlo, tl.load(xb + kk + ln).to(tl.float32)[None, :], acc)       # lane l: kk + l ...
@@ -88,7 +88,8 @@ class Q4Linear(nn.Module):
             y = torch.empty((n, R), dtype=torch.bfloat16, device=x2.device)
             br, U, nw = _cfg(R, K)
             if n:
-                _lin_q4[(R // br, n)](x2, self.rec, y, K, R, self.rec.shape[1], BR=br, GS=self.G, U=U, num_warps=nw)
+                _lin_q4[(R // br, n)](x2, self.rec.view(torch.uint8), y, K, R, self.rec.shape[1], BR=br, GS=self.G, U=U,
+                                      F16=self.rec.dtype == torch.int8, num_warps=nw)
         return y.view(*shp[:-1], R).to(x.dtype)
 
     def extra_repr(self) -> str:

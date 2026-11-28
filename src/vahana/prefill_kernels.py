@@ -87,7 +87,8 @@ def _pdown(hh, order, tile_e, tile_s, tile_n, d, y, H, I, K, BM: tl.constexpr, B
 @triton.jit
 def _pgate_up_q4(x, order, tile_e, tile_s, tile_n, g, u, h, H, I, K, RBH, BM: tl.constexpr, BN: tl.constexpr,
                  GS: tl.constexpr, LOG2E: tl.constexpr, LN2HI: tl.constexpr, LN2LO: tl.constexpr, P0: tl.constexpr,
-                 P1: tl.constexpr, P2: tl.constexpr, P3: tl.constexpr, P4: tl.constexpr, P5: tl.constexpr):
+                 P1: tl.constexpr, P2: tl.constexpr, P3: tl.constexpr, P4: tl.constexpr, P5: tl.constexpr,
+                 F16: tl.constexpr = False):
     c, ok, sl, tok = _tile(tile_e, tile_s, tile_n, order, K, BM)
     if c >= 0:
         rows = tl.program_id(0).to(tl.int64) * BN + tl.arange(0, BN).to(tl.int64)
@@ -99,8 +100,8 @@ def _pgate_up_q4(x, order, tile_e, tile_s, tile_n, g, u, h, H, I, K, RBH, BM: tl
         for k0 in range(0, H, 32):
             xlo = tl.load(x + tok[:, None] * H + k0 + ln[None, :], mask=ok[:, None], other=0.0).to(tl.float32)
             xhi = tl.load(x + tok[:, None] * H + k0 + 16 + ln[None, :], mask=ok[:, None], other=0.0).to(tl.float32)
-            glo, ghi = _q4w(gb_, rows, RBH, k0, H, GS)
-            ulo, uhi = _q4w(ub_, rows, RBH, k0, H, GS)
+            glo, ghi = _q4w(gb_, rows, RBH, k0, H, GS, F16)
+            ulo, uhi = _q4w(ub_, rows, RBH, k0, H, GS, F16)
             ag = tl.fma(glo[None, :, :], xlo[:, None, :], ag)
             au = tl.fma(ulo[None, :, :], xlo[:, None, :], au)
             ag = tl.fma(ghi[None, :, :], xhi[:, None, :], ag)
@@ -111,7 +112,7 @@ def _pgate_up_q4(x, order, tile_e, tile_s, tile_n, g, u, h, H, I, K, RBH, BM: tl
 
 @triton.jit
 def _pdown_q4(hh, order, tile_e, tile_s, tile_n, d, y, H, I, K, RBI, BM: tl.constexpr, BN: tl.constexpr,
-              GS: tl.constexpr):
+              GS: tl.constexpr, F16: tl.constexpr = False):
     c, ok, sl, tok = _tile(tile_e, tile_s, tile_n, order, K, BM)
     if c >= 0:
         rows = tl.program_id(0).to(tl.int64) * BN + tl.arange(0, BN).to(tl.int64)
@@ -121,7 +122,7 @@ def _pdown_q4(hh, order, tile_e, tile_s, tile_n, d, y, H, I, K, RBI, BM: tl.cons
         for k0 in range(0, I, 32):
             hlo = tl.load(hh + sl[:, None] * I + k0 + ln[None, :], mask=ok[:, None], other=0.0).to(tl.float32)
             hhi = tl.load(hh + sl[:, None] * I + k0 + 16 + ln[None, :], mask=ok[:, None], other=0.0).to(tl.float32)
-            wlo, whi = _q4w(db, rows, RBI, k0, I, GS)
+            wlo, whi = _q4w(db, rows, RBI, k0, I, GS, F16)
             acc = tl.fma(wlo[None, :, :], hlo[:, None, :], acc)
             acc = tl.fma(whi[None, :, :], hhi[:, None, :], acc)
         tl.store(y + sl[:, None] * H + rows[None, :], _tree3(acc, BM, BN).to(tl.bfloat16), mask=ok[:, None])
@@ -169,11 +170,13 @@ def slots(x, ti, lut, G, U, D, q4: bool, H: int, I: int, BM: int | None = None, 
     y = torch.empty((N, K, H), dtype=torch.bfloat16, device=x.device)
     c = dict(LOG2E=C_LOG2E, LN2HI=C_LN2HI, LN2LO=C_LN2LO, P0=P0, P1=P1, P2=P2, P3=P3, P4=P4, P5=P5)
     if q4:
+        F16 = G.dtype == torch.int8                     # v1.4: fp16 group scales (records otherwise identical)
+        G, U, D = G.view(torch.uint8), U.view(torch.uint8), D.view(torch.uint8)
         RBH, RBI = G.shape[2], D.shape[2]
         GS = 2 * H // (RBH - H // 2)
-        _pgate_up_q4[(I // BN, T)](x, order, te, ts, tn, G, U, h, H, I, K, RBH, BM=BM, BN=BN, GS=GS, num_warps=nw,
-                                   **c)
-        _pdown_q4[(H // BN, T)](h, order, te, ts, tn, D, y, H, I, K, RBI, BM=BM, BN=BN, GS=GS, num_warps=nw)
+        _pgate_up_q4[(I // BN, T)](x, order, te, ts, tn, G, U, h, H, I, K, RBH, BM=BM, BN=BN, GS=GS, F16=F16,
+                                   num_warps=nw, **c)
+        _pdown_q4[(H // BN, T)](h, order, te, ts, tn, D, y, H, I, K, RBI, BM=BM, BN=BN, GS=GS, F16=F16, num_warps=nw)
     else:
         _pgate_up[(I // BN, T)](x, order, te, ts, tn, G, U, h, H, I, K, BM=BM, BN=BN, num_warps=nw, **c)
         _pdown[(H // BN, T)](h, order, te, ts, tn, D, y, H, I, K, BM=BM, BN=BN, num_warps=nw)

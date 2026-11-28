@@ -163,21 +163,25 @@ def _cdown_g(hh, ti, lut, order, rpos, d, y, H, I, NK, BR: tl.constexpr, MT: tl.
 # each 32-weight block byte b holds k = b (low) and k = b + 16 (high), as q + 8. Per lane the fma order is k0 + l then
 # k0 + 16 + l, k0 ascending: exactly the CPU kernel's row_dots_q4, so the same bits.
 @triton.jit
-def _q4w(rec, rows, RB, k0, KH, GS: tl.constexpr):
-    """Weight values (q*s, exact fp32) of k0..k0+15 (lo) and k0+16..k0+31 (hi) for tile rows; rec: uint8 base."""
+def _q4w(rec, rows, RB, k0, KH, GS: tl.constexpr, F16: tl.constexpr = False):
+    """Weight values (q*s, exact fp32) of k0..k0+15 (lo) and k0+16..k0+31 (hi) for tile rows; rec: uint8 base.
+    F16 (v1.4): the group scales are fp16, not bf16 (q * s is exact in fp32 either way)."""
     ln = tl.arange(0, 16)
     base = rec + rows * RB
     b = tl.load(base[:, None] + k0 // 2 + ln[None, :]).to(tl.int32)
     so = base + KH // 2 + 2 * (k0 // GS)
     sb = tl.load(so).to(tl.int32) | (tl.load(so + 1).to(tl.int32) << 8)
-    sc = (sb << 16).to(tl.float32, bitcast=True)                  # bf16 bits -> fp32 (exact)
+    if F16:
+        sc = sb.to(tl.int16).to(tl.float16, bitcast=True).to(tl.float32)   # fp16 bits -> fp32 (exact)
+    else:
+        sc = (sb << 16).to(tl.float32, bitcast=True)              # bf16 bits -> fp32 (exact)
     wlo = ((b & 15) - 8).to(tl.float32) * sc[:, None]
     whi = ((b >> 4) - 8).to(tl.float32) * sc[:, None]
     return wlo, whi
 
 
 @triton.jit
-def _cgate_up_q4(x, ti, lut, g, u, h, H, I, K, RBH, BR: tl.constexpr, GS: tl.constexpr, LOG2E: tl.constexpr,
+def _cgate_up_q4(x, ti, lut, g, u, h, H, I, K, RBH, BR: tl.constexpr, GS: tl.constexpr, F16: tl.constexpr, LOG2E: tl.constexpr,
                  LN2HI: tl.constexpr, LN2LO: tl.constexpr, P0: tl.constexpr, P1: tl.constexpr, P2: tl.constexpr,
                  P3: tl.constexpr, P4: tl.constexpr, P5: tl.constexpr):
     rb = tl.program_id(0).to(tl.int64)
@@ -196,8 +200,8 @@ def _cgate_up_q4(x, ti, lut, g, u, h, H, I, K, RBH, BR: tl.constexpr, GS: tl.con
     for k0 in range(0, kend, 32):
         xlo = tl.load(xb + k0 + ln).to(tl.float32)
         xhi = tl.load(xb + k0 + 16 + ln).to(tl.float32)
-        glo, ghi = _q4w(gb_, rows, RBH, k0, H, GS)
-        ulo, uhi = _q4w(ub_, rows, RBH, k0, H, GS)
+        glo, ghi = _q4w(gb_, rows, RBH, k0, H, GS, F16)
+        ulo, uhi = _q4w(ub_, rows, RBH, k0, H, GS, F16)
         ag = tl.fma(glo, xlo[None, :], ag)
         au = tl.fma(ulo, xlo[None, :], au)
         ag = tl.fma(ghi, xhi[None, :], ag)
@@ -210,7 +214,7 @@ def _cgate_up_q4(x, ti, lut, g, u, h, H, I, K, RBH, BR: tl.constexpr, GS: tl.con
 
 
 @triton.jit
-def _cdown_q4(hh, ti, lut, d, y, H, I, RBI, BR: tl.constexpr, GS: tl.constexpr):
+def _cdown_q4(hh, ti, lut, d, y, H, I, RBI, BR: tl.constexpr, GS: tl.constexpr, F16: tl.constexpr):
     rb = tl.program_id(0).to(tl.int64)
     sl = tl.program_id(1).to(tl.int64)
     c = tl.load(lut + tl.load(ti + sl)).to(tl.int64)
@@ -224,7 +228,7 @@ def _cdown_q4(hh, ti, lut, d, y, H, I, RBI, BR: tl.constexpr, GS: tl.constexpr):
     for k0 in range(0, kend, 32):
         hlo = tl.load(hb + k0 + ln).to(tl.float32)
         hhi = tl.load(hb + k0 + 16 + ln).to(tl.float32)
-        wlo, whi = _q4w(db, rows, RBI, k0, I, GS)
+        wlo, whi = _q4w(db, rows, RBI, k0, I, GS, F16)
         acc = tl.fma(wlo, hlo[None, :], acc)
         acc = tl.fma(whi, hhi[None, :], acc)
     out = _tree16(acc, BR).to(tl.bfloat16)
@@ -234,7 +238,7 @@ def _cdown_q4(hh, ti, lut, d, y, H, I, RBI, BR: tl.constexpr, GS: tl.constexpr):
 
 @triton.jit
 def _cgate_up_g_q4(x, ti, lut, order, rpos, g, u, h, H, I, K, NK, RBH, BR: tl.constexpr, MT: tl.constexpr,
-                   GS: tl.constexpr, LOG2E: tl.constexpr, LN2HI: tl.constexpr, LN2LO: tl.constexpr, P0: tl.constexpr,
+                   GS: tl.constexpr, F16: tl.constexpr, LOG2E: tl.constexpr, LN2HI: tl.constexpr, LN2LO: tl.constexpr, P0: tl.constexpr,
                    P1: tl.constexpr, P2: tl.constexpr, P3: tl.constexpr, P4: tl.constexpr, P5: tl.constexpr):
     rb = tl.program_id(0).to(tl.int64)
     s = tl.program_id(1).to(tl.int64)
@@ -250,8 +254,8 @@ def _cgate_up_g_q4(x, ti, lut, order, rpos, g, u, h, H, I, K, NK, RBH, BR: tl.co
         for k0 in range(0, H, 32):
             xlo = tl.load(x + tj[:, None] * H + k0 + ln[None, :], mask=vj[:, None], other=0.0).to(tl.float32)
             xhi = tl.load(x + tj[:, None] * H + k0 + 16 + ln[None, :], mask=vj[:, None], other=0.0).to(tl.float32)
-            glo, ghi = _q4w(gb_, rows, RBH, k0, H, GS)
-            ulo, uhi = _q4w(ub_, rows, RBH, k0, H, GS)
+            glo, ghi = _q4w(gb_, rows, RBH, k0, H, GS, F16)
+            ulo, uhi = _q4w(ub_, rows, RBH, k0, H, GS, F16)
             ag = tl.fma(glo, xlo, ag)
             au = tl.fma(ulo, xlo, au)
             ag = tl.fma(ghi, xhi, ag)
@@ -264,7 +268,7 @@ def _cgate_up_g_q4(x, ti, lut, order, rpos, g, u, h, H, I, K, NK, RBH, BR: tl.co
 
 
 @triton.jit
-def _cdown_g_q4(hh, ti, lut, order, rpos, d, y, H, I, NK, RBI, BR: tl.constexpr, MT: tl.constexpr, GS: tl.constexpr):
+def _cdown_g_q4(hh, ti, lut, order, rpos, d, y, H, I, NK, RBI, BR: tl.constexpr, MT: tl.constexpr, GS: tl.constexpr, F16: tl.constexpr):
     rb = tl.program_id(0).to(tl.int64)
     s = tl.program_id(1).to(tl.int64)
     c, lead, pj, vj, ij = _members(s, order, rpos, ti, lut, NK, BR, MT)
@@ -277,7 +281,7 @@ def _cdown_g_q4(hh, ti, lut, order, rpos, d, y, H, I, NK, RBI, BR: tl.constexpr,
             for k0 in range(0, I, 32):
                 hlo = tl.load(hh + pj[:, None] * I + k0 + ln[None, :], mask=vj[:, None], other=0.0).to(tl.float32)
                 hhi = tl.load(hh + pj[:, None] * I + k0 + 16 + ln[None, :], mask=vj[:, None], other=0.0).to(tl.float32)
-                wlo, whi = _q4w(db, rows, RBI, k0, I, GS)
+                wlo, whi = _q4w(db, rows, RBI, k0, I, GS, F16)
                 acc = tl.fma(wlo, hlo, acc)
                 acc = tl.fma(whi, hhi, acc)
             out = _tree16(acc, MT * BR).to(tl.bfloat16)
@@ -290,6 +294,8 @@ def gpu_slots_q4(x, ti, lut, G, U, D, H, I, BR: int = 16, MT: int | None = None,
     """twin-q4 version of gpu_slots: G/U uint8 [C, I, RBH] and D uint8 [C, H, RBI] row records."""
     N = x.shape[0]
     K = ti.shape[1]
+    F16 = G.dtype == torch.int8                         # v1.4: fp16 group scales (records otherwise identical)
+    G, U, D = G.view(torch.uint8), U.view(torch.uint8), D.view(torch.uint8)
     RBH, RBI = G.shape[2], D.shape[2]
     GSH, GSI = 2 * H // (RBH - H // 2), 2 * I // (RBI - I // 2)
     assert GSH == GSI, "one group size per layer"
@@ -306,12 +312,12 @@ def gpu_slots_q4(x, ti, lut, G, U, D, H, I, BR: int = 16, MT: int | None = None,
         order = torch.empty(NK, dtype=torch.int64, device=x.device)
         rpos = torch.empty(NK, dtype=torch.int32, device=x.device)
         _cgroup[(NK,)](ti, lut, order, rpos, NK, BLOCK=min(1024, triton.next_power_of_2(NK)), num_warps=4)
-        _cgate_up_g_q4[(I // BR, NK)](x, ti, lut, order, rpos, G, U, h, H, I, K, NK, RBH, BR=BR, MT=MT, GS=GSH,
+        _cgate_up_g_q4[(I // BR, NK)](x, ti, lut, order, rpos, G, U, h, H, I, K, NK, RBH, BR=BR, MT=MT, GS=GSH, F16=F16,
                                       num_warps=4, **c)
-        _cdown_g_q4[(H // BR, NK)](h, ti, lut, order, rpos, D, y, H, I, NK, RBI, BR=BR, MT=MT, GS=GSI, num_warps=4)
+        _cdown_g_q4[(H // BR, NK)](h, ti, lut, order, rpos, D, y, H, I, NK, RBI, BR=BR, MT=MT, GS=GSI, F16=F16, num_warps=4)
         return y
-    _cgate_up_q4[(I // BR, N * K)](x, ti, lut, G, U, h, H, I, K, RBH, BR=BR, GS=GSH, num_warps=4, **c)
-    _cdown_q4[(H // BR, N * K)](h, ti, lut, D, y, H, I, RBI, BR=BR, GS=GSI, num_warps=4)
+    _cgate_up_q4[(I // BR, N * K)](x, ti, lut, G, U, h, H, I, K, RBH, BR=BR, GS=GSH, F16=F16, num_warps=4, **c)
+    _cdown_q4[(H // BR, N * K)](h, ti, lut, D, y, H, I, RBI, BR=BR, GS=GSI, F16=F16, num_warps=4)
     return y
 
 
@@ -419,8 +425,8 @@ class CachedExperts(nn.Module):
         self.base, self.spec, self.numa = base, base.spec, base.numa
         ids = sorted(int(i) for i in ids)
         self.ids = ids
-        self.q4 = getattr(base, "q4", False)          # v1.2: twin-q4 row records stay uint8
-        dt = torch.uint8 if self.q4 else torch.bfloat16
+        self.q4 = getattr(base, "q4", False)          # v1.2: twin-q4 row records stay records (uint8 / int8)
+        dt = base.g[0].dtype if self.q4 else torch.bfloat16
         st = lambda ws: torch.stack([ws[i] for i in ids]).to(device, dt).contiguous()
         self.G, self.U, self.D = st(base.g), st(base.u), st(base.d)
         from . import osl

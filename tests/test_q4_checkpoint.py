@@ -13,12 +13,12 @@ from vahana import decode, loader, selftest
 G = 32
 
 
-def _compress(W: torch.Tensor):
+def _compress(W: torch.Tensor, sdt=torch.bfloat16):
     """compressed-tensors pack-quantized, symmetric int4, group G: int32 [R, K/8] (nibble i of word j = k 8j + i,
     stored q + 8) and bf16 scales [R, K/G]."""
     R, K = W.shape
     Wf = W.float().reshape(R, K // G, G)
-    s = (Wf.abs().amax(-1) / 7).to(torch.bfloat16)
+    s = (Wf.abs().amax(-1) / 7).to(sdt)
     sf = torch.where(s.float() == 0, torch.ones_like(s.float()), s.float())
     q = torch.clamp(torch.round(Wf / sf[..., None]), -8, 7).reshape(R, K).to(torch.int64) + 8
     u = q.reshape(R, K // 8, 8).numpy().astype(np.uint64)
@@ -29,7 +29,7 @@ def _compress(W: torch.Tensor):
     return packed, s
 
 
-def _q4_checkpoint(fam, d):
+def _q4_checkpoint(fam, d, sdt=torch.bfloat16):
     from safetensors.torch import load_file, save_file
     cfg, m = selftest.build(fam)
     m.save_pretrained(d)
@@ -39,7 +39,7 @@ def _q4_checkpoint(fam, d):
         quant = t.dim() == 2 and k.endswith(".weight") and (".self_attn." in k or ".experts." in k) \
             and t.shape[1] % G == 0
         if quant:
-            p, s = _compress(t)
+            p, s = _compress(t, sdt)
             out[k[: -len(".weight")] + ".weight_packed"] = p
             out[k[: -len(".weight")] + ".weight_scale"] = s
             out[k[: -len(".weight")] + ".weight_shape"] = torch.tensor(list(t.shape), dtype=torch.int32)
@@ -67,13 +67,15 @@ def _run(d, cfg, device):
 
 
 @pytest.mark.parametrize("fam", ["mixtral", "qwen3_moe"])
-def test_q4_checkpoint_loads_and_cpu_equals_gpu(fam, tmp_path, monkeypatch):
+@pytest.mark.parametrize("sdt", [torch.bfloat16, torch.float16])
+def test_q4_checkpoint_loads_and_cpu_equals_gpu(fam, sdt, tmp_path, monkeypatch):
+    """bf16 group scales (RedHat's Qwen3) and fp16 ones (nm-testing's Mixtral, many GPTQ exports)."""
     monkeypatch.setenv("VAHANA_Q4_LINEARS", "1")          # keep attention 4-bit on any GPU size
     for v in ("HOME", "USERPROFILE"):                      # a private ~/.cache/vahana/q4 for this test
         monkeypatch.setenv(v, str(tmp_path / "home"))
     d = str(tmp_path / fam)
     os.makedirs(d)
-    cfg = _q4_checkpoint(fam, d)
+    cfg = _q4_checkpoint(fam, d, sdt)
     lc, ic, info = _run(d, cfg, "cpu")
     assert info["q4_linears"] > 0, info                  # the CPU kept attention 4-bit
     assert torch.isfinite(lc).all()

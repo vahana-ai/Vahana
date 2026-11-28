@@ -349,7 +349,8 @@ def load(model_dir: str, gpu_budget_gb: float | None = None, device: str = "cuda
         if mode == "auto" and dev.type == "cuda" and torch.cuda.get_device_properties(dev).total_memory >= 12 * 2**30:
             return None     # a large GPU reads bf16 faster than it decodes 4-bit (H100: 55.9 vs 34.0 tok/s)
         sc = h.get_tensor(ck[n + "_scale"])
-        return _q4.from_compressed(h.get_tensor(ck[n + "_packed"]), sc) if sc.dtype == torch.bfloat16 else None
+        return _q4.from_compressed(h.get_tensor(ck[n + "_packed"]), sc) if sc.dtype in (torch.bfloat16, torch.float16) \
+            else None
 
     info = _assemble(model, specs, get_param, get_experts, dev, cpu, folded, numa, nx, place, log, experts, twin,
                      get_q4=get_q4)

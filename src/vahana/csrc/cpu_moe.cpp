@@ -58,6 +58,24 @@ static inline uint16_t f2bf(float f) {
   if ((u & 0x7fffffffu) > 0x7f800000u) return (uint16_t)((u >> 16) | 0x40);
   return (uint16_t)((u + 0x7fffu + ((u >> 16) & 1u)) >> 16);
 }
+// v1.4: IEEE fp16 -> fp32, exact (every fp16 value, subnormals included, is an fp32 value). For 4-bit checkpoints with
+// fp16 scales: q * s has at most 4 + 11 significant bits, so the weight is exact in fp32 and its product with a bf16
+// activation (8 bits) still fits fp32's 24: the twin rule carries over unchanged.
+static inline float h2f(uint16_t h) {
+  const uint32_t sign = (uint32_t)(h & 0x8000u) << 16, ex = (h >> 10) & 0x1fu, man = h & 0x3ffu;
+  uint32_t u;
+  if (ex == 0x1fu) u = sign | 0x7f800000u | (man << 13);                     // inf / nan
+  else if (ex != 0) u = sign | ((ex + 112u) << 23) | (man << 13);           // normal
+  else if (man == 0) u = sign;                                              // +-0
+  else {                                                                    // subnormal: normalize
+    int e = -1; uint32_t m = man;
+    do { e++; m <<= 1; } while (!(m & 0x400u));
+    u = sign | ((uint32_t)(112 - e) << 23) | ((m & 0x3ffu) << 13);
+  }
+  float f; std::memcpy(&f, &u, 4); return f;
+}
+// twin-q4 row records: uint8 = bf16 group scales, int8 = fp16 group scales (same layout, 2 bytes per scale)
+static inline float q4s(uint16_t v, bool f16) { return f16 ? h2f(v) : bf2f(v); }
 // ---- V16: 16 fp32 lanes; lane l of a dot product accumulates k = 16j + l in ascending j with a fused multiply-add.
 // Every ISA below performs exactly that per-lane sequence, so every build gives the same bits.
 #if defined(_MSC_VER) && defined(__AVX2__) && !defined(__FMA__)
@@ -240,12 +258,12 @@ static inline V16 v_rbf(V16 x) {
 // integer division in the innermost loop cost tens of cycles per 32 weights on Zen 2. The fma sequence per lane, and so
 // every bit, is unchanged.
 template <bool BF = false>
-static inline void row_dots_q4(const uint8_t* rec, const float* X, int n, int K, int G, float* out) {
+static inline void row_dots_q4(const uint8_t* rec, const float* X, int n, int K, int G, float* out, bool f16 = false) {
   const uint16_t* sc = (const uint16_t*)(rec + K / 2);
   V16 acc[16];
   for (int t = 0; t < n; t++) acc[t] = v_zero();
   for (int g0 = 0, gi = 0; g0 < K; g0 += G, gi++) {
-    const float s = bf2f(sc[gi]);
+    const float s = q4s(sc[gi], f16);
     for (int k0 = g0; k0 < g0 + G; k0 += 32) {
       V16 wl, wh;
       v_q4_pair(rec + k0 / 2, s, wl, wh);
@@ -261,13 +279,13 @@ static inline void row_dots_q4(const uint8_t* rec, const float* X, int n, int K,
 static const int Q4_PF = [] { const char* v = std::getenv("VAHANA_Q4_PF"); return v ? std::atoi(v) : 1024; }();
 template <bool BF = false>
 static inline void row_dots4_n1_q4(const uint8_t* r0, const uint8_t* r1, const uint8_t* r2, const uint8_t* r3,
-                                   const float* X, int K, int G, float* out) {
+                                   const float* X, int K, int G, float* out, bool f16 = false) {
   const uint8_t* R[4] = {r0, r1, r2, r3};
   const uint16_t* S[4] = {(const uint16_t*)(r0 + K / 2), (const uint16_t*)(r1 + K / 2),
                           (const uint16_t*)(r2 + K / 2), (const uint16_t*)(r3 + K / 2)};
   V16 a[4] = {v_zero(), v_zero(), v_zero(), v_zero()};
   for (int g0 = 0, gi = 0; g0 < K; g0 += G, gi++) {
-    const float s0 = bf2f(S[0][gi]), s1 = bf2f(S[1][gi]), s2 = bf2f(S[2][gi]), s3 = bf2f(S[3][gi]);
+    const float s0 = q4s(S[0][gi], f16), s1 = q4s(S[1][gi], f16), s2 = q4s(S[2][gi], f16), s3 = q4s(S[3][gi], f16);
     for (int k0 = g0; k0 < g0 + G; k0 += 32) {
 #if defined(__x86_64__) || defined(_M_X64)
       // v1.4: software prefetch ~1 KB ahead in each row (it runs into the next rows of the task, which the hardware
@@ -335,7 +353,8 @@ std::vector<torch::Tensor> expert_mlps_ctx(torch::Tensor x, std::vector<torch::T
   const int E = x.size(0), n = x.size(1), H = x.size(2), I = gate[0].size(0);
   TORCH_CHECK(n <= 256 && H % 16 == 0 && I % 16 == 0);   // v0.4-a: up to 256 rows per expert, in 16-row sub-blocks
   // v1.2: uint8 weights = twin-q4 row records (see row_dots_q4); rbH / rbI = bytes per row, GH / GI = group sizes
-  const bool q4 = gate[0].scalar_type() == torch::kUInt8;
+  const bool q4 = gate[0].scalar_type() == torch::kUInt8 || gate[0].scalar_type() == torch::kInt8;
+  const bool fH = gate[0].scalar_type() == torch::kInt8, fI = down[0].scalar_type() == torch::kInt8;   // fp16 scales
   const size_t rbH = q4 ? (size_t)gate[0].size(1) : 0, rbI = q4 ? (size_t)down[0].size(1) : 0;
   const int GH = q4 ? (int)(2 * (size_t)H / (rbH - H / 2)) : 0, GI = q4 ? (int)(2 * (size_t)I / (rbI - I / 2)) : 0;
   TORCH_CHECK(!q4 || (H % 32 == 0 && I % 32 == 0 && rbH == (size_t)H / 2 + 2 * (size_t)H / GH && rbI == (size_t)I / 2 + 2 * (size_t)I / GI),
@@ -388,7 +407,7 @@ std::vector<torch::Tensor> expert_mlps_ctx(torch::Tensor x, std::vector<torch::T
               const uint8_t* Uq = (const uint8_t*)up[e].data_ptr();
               const float* xe = &xf[(size_t)e * H];
               for (int r = b * 16; r < b * 16 + 16; r += 2) {
-                if (q4) row_dots4_n1_q4(Gq + r * rbH, Gq + (r + 1) * rbH, Uq + r * rbH, Uq + (r + 1) * rbH, xe, H, GH, o);
+                if (q4) row_dots4_n1_q4(Gq + r * rbH, Gq + (r + 1) * rbH, Uq + r * rbH, Uq + (r + 1) * rbH, xe, H, GH, o, fH);
                 else row_dots4_n1(G + (size_t)r * H, G + (size_t)(r + 1) * H, U + (size_t)r * H, U + (size_t)(r + 1) * H, xe, H, o);
                 for (int q = 0; q < 2; q++) {
                   hf[(size_t)e * I + r + q] = act_h(ctx, e, r + q, o[q], o[2 + q]);
@@ -399,7 +418,7 @@ std::vector<torch::Tensor> expert_mlps_ctx(torch::Tensor x, std::vector<torch::T
               const uint8_t* Dq = (const uint8_t*)down[e].data_ptr();
               const float* he = &hf[(size_t)e * I];
               for (int r = b * 16; r < b * 16 + 16; r += 4) {
-                if (q4) row_dots4_n1_q4(Dq + r * rbI, Dq + (r + 1) * rbI, Dq + (r + 2) * rbI, Dq + (r + 3) * rbI, he, I, GI, o);
+                if (q4) row_dots4_n1_q4(Dq + r * rbI, Dq + (r + 1) * rbI, Dq + (r + 2) * rbI, Dq + (r + 3) * rbI, he, I, GI, o, fI);
                 else row_dots4_n1(Dw + (size_t)r * I, Dw + (size_t)(r + 1) * I, Dw + (size_t)(r + 2) * I, Dw + (size_t)(r + 3) * I, he, I, o);
                 for (int q = 0; q < 4; q++) yp[(size_t)e * H + r + q] = down_o(ctx, e, r + q, o[q]);
               }
@@ -414,8 +433,8 @@ std::vector<torch::Tensor> expert_mlps_ctx(torch::Tensor x, std::vector<torch::T
               const int m = std::min(16, ne_e - t0);
               if (pass == 0) {
                 if (q4) {
-                  row_dots_q4((const uint8_t*)gate[e].data_ptr() + r * rbH, &xf[((size_t)e * n + t0) * H], m, H, GH, g);
-                  row_dots_q4((const uint8_t*)up[e].data_ptr() + r * rbH, &xf[((size_t)e * n + t0) * H], m, H, GH, u);
+                  row_dots_q4((const uint8_t*)gate[e].data_ptr() + r * rbH, &xf[((size_t)e * n + t0) * H], m, H, GH, g, fH);
+                  row_dots_q4((const uint8_t*)up[e].data_ptr() + r * rbH, &xf[((size_t)e * n + t0) * H], m, H, GH, u, fH);
                 } else {
                   row_dots((const uint16_t*)gate[e].data_ptr() + (size_t)r * H, &xf[((size_t)e * n + t0) * H], m, H, g);
                   row_dots((const uint16_t*)up[e].data_ptr() + (size_t)r * H, &xf[((size_t)e * n + t0) * H], m, H, u);
@@ -424,7 +443,7 @@ std::vector<torch::Tensor> expert_mlps_ctx(torch::Tensor x, std::vector<torch::T
                   hf[((size_t)e * n + t0 + t) * I + r] = act_h(ctx, e, r, g[t], u[t]);
                 }
               } else {
-                if (q4) row_dots_q4((const uint8_t*)down[e].data_ptr() + r * rbI, &hf[((size_t)e * n + t0) * I], m, I, GI, d);
+                if (q4) row_dots_q4((const uint8_t*)down[e].data_ptr() + r * rbI, &hf[((size_t)e * n + t0) * I], m, I, GI, d, fI);
                 else row_dots((const uint16_t*)down[e].data_ptr() + (size_t)r * I, &hf[((size_t)e * n + t0) * I], m, I, d);
                 for (int t = 0; t < m; t++) yp[((size_t)e * n + t0 + t) * H + r] = down_o(ctx, e, r, d[t]);
               }
@@ -774,7 +793,7 @@ static std::vector<torch::Tensor> moe_fused(int64_t layer, torch::Tensor x, torc
   const uint16_t* xp = (const uint16_t*)x.data_ptr();
   prefetch_job(layer, L, xp, N, H, tip, K, nullptr);           // v0.5: hints only (no-op unless enabled)
   static const bool fuse = [] { const char* v = std::getenv("VAHANA_FUSE"); return !(v && v[0] == '0'); }();
-  const bool q4L = !L.g.empty() && L.g[0].scalar_type() == torch::kUInt8;
+  const bool q4L = !L.g.empty() && (L.g[0].scalar_type() == torch::kUInt8 || L.g[0].scalar_type() == torch::kInt8);
   if (fuse && N == 1 && q4L && L.sg.empty()) {
     // v1.2: twin-q4 decode, one region; the same combine as below.
     std::vector<std::pair<int64_t, int>> ek;
@@ -916,7 +935,7 @@ static void moe_slots(int64_t layer, torch::Tensor x, torch::Tensor ti, torch::T
   std::map<int64_t, std::vector<std::pair<int, int>>> rows;     // expert -> (token, slot), ascending token
   for (int b = 0; b < N; b++) for (int k = 0; k < K; k++) if (mp[b * K + k]) rows[tip[b * K + k]].push_back({b, k});
   if (rows.empty()) return;
-  if (N == 1 && !L.g.empty() && L.g[0].scalar_type() == torch::kUInt8) {
+  if (N == 1 && !L.g.empty() && (L.g[0].scalar_type() == torch::kUInt8 || L.g[0].scalar_type() == torch::kInt8)) {
     // v1.2: twin-q4 decode over just these experts in one region (experts_q4_fused; same per-row arithmetic).
     std::vector<const torch::Tensor*> Gt, Ut, Dt; std::vector<int64_t> ids;
     for (auto& kv : rows) { ids.push_back(kv.first); Gt.push_back(&L.g[kv.first]); Ut.push_back(&L.u[kv.first]); Dt.push_back(&L.d[kv.first]); }
@@ -1037,7 +1056,7 @@ void register_linear_nx(torch::Tensor W, std::vector<torch::Tensor> packs) { (*L
 torch::Tensor linear_nx(const float* xf, const std::vector<torch::Tensor>& pk, int R, int K, torch::TensorOptions opt);
 torch::Tensor linear_twin(torch::Tensor x, torch::Tensor W) {
   const int n = x.size(0), K = x.size(1), R = W.size(0);
-  const bool q4 = W.scalar_type() == torch::kUInt8;
+  const bool q4 = W.scalar_type() == torch::kUInt8 || W.scalar_type() == torch::kInt8, f16 = W.scalar_type() == torch::kInt8;
   TORCH_CHECK(K % 16 == 0 && R % 4 == 0 && n <= 16 && (q4 || W.size(1) == K));
   std::vector<float> xf((size_t)n * K);
   const uint16_t* xp = (const uint16_t*)x.data_ptr();
@@ -1058,12 +1077,12 @@ torch::Tensor linear_twin(torch::Tensor x, torch::Tensor W) {
         if (n == 1) {
           float o[4];
           row_dots4_n1_q4<true>(w8 + (size_t)r1 * rb, w8 + (size_t)(r1 + 1) * rb, w8 + (size_t)(r1 + 2) * rb,
-                                w8 + (size_t)(r1 + 3) * rb, xf.data(), K, G, o);
+                                w8 + (size_t)(r1 + 3) * rb, xf.data(), K, G, o, f16);
           for (int q = 0; q < 4; q++) yp[r1 + q] = f2bf(o[q]);
         } else {
           float d[16];
           for (int q = 0; q < 4; q++) {
-            row_dots_q4<true>(w8 + (size_t)(r1 + q) * rb, xf.data(), n, K, G, d);
+            row_dots_q4<true>(w8 + (size_t)(r1 + q) * rb, xf.data(), n, K, G, d, f16);
             for (int t = 0; t < n; t++) yp[(size_t)t * R + r1 + q] = f2bf(d[t]);
           }
         }
@@ -1608,6 +1627,7 @@ static void experts_q4_fused(const std::vector<const torch::Tensor*>& Gt, const 
   const int E = (int)Gt.size();
   const size_t rbH = (size_t)Gt[0]->size(1), rbI = (size_t)Dt[0]->size(1);
   const int GH = (int)(2 * (size_t)H / (rbH - H / 2)), GI = (int)(2 * (size_t)I / (rbI - I / 2));
+  const bool fH = Gt[0]->scalar_type() == torch::kInt8, fI = Dt[0]->scalar_type() == torch::kInt8;   // fp16 scales
   std::vector<float> hf((size_t)E * I);
   // v1.4: task size in rows (VAHANA_Q4_TASK_ROWS, default 16; a multiple of 4 dividing I and H). Which thread computes
   // a row never changes the row's arithmetic, so this is speed only.
@@ -1640,7 +1660,7 @@ static void experts_q4_fused(const std::vector<const torch::Tensor*>& Gt, const 
         const uint8_t* U = (const uint8_t*)Ut[j]->data_ptr();
         float* hj = &hf[(size_t)j * I];
         for (int r = b * tr; r < b * tr + tr; r += 2) {
-          row_dots4_n1_q4(G + r * rbH, G + (r + 1) * rbH, U + r * rbH, U + (r + 1) * rbH, xf, H, GH, o);
+          row_dots4_n1_q4(G + r * rbH, G + (r + 1) * rbH, U + r * rbH, U + (r + 1) * rbH, xf, H, GH, o, fH);
           for (int q = 0; q < 2; q++) hj[r + q] = act_h(ctx, j, r + q, o[q], o[2 + q]);
         }
         done[j].v.fetch_add(1, std::memory_order_release);
@@ -1655,7 +1675,7 @@ static void experts_q4_fused(const std::vector<const torch::Tensor*>& Gt, const 
         const uint8_t* D = (const uint8_t*)Dt[j]->data_ptr();
         const float* hj = &hf[(size_t)j * I];
         for (int r = b * tr; r < b * tr + tr; r += 4) {
-          row_dots4_n1_q4(D + r * rbI, D + (r + 1) * rbI, D + (r + 2) * rbI, D + (r + 3) * rbI, hj, I, GI, o);
+          row_dots4_n1_q4(D + r * rbI, D + (r + 1) * rbI, D + (r + 2) * rbI, D + (r + 3) * rbI, hj, I, GI, o, fI);
           for (int q = 0; q < 4; q++) y[j][r + q] = down_o(ctx, j, r + q, o[q]);
         }
       }
