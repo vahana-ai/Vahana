@@ -41,7 +41,8 @@ def faults():
         p.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
         p.GetProcessMemoryInfo(k.GetCurrentProcess(), ctypes.byref(c), c.cb)
         return c.PageFaultCount
-    return int(open("/proc/self/stat").read().split()[11])
+    import resource                                    # Linux and macOS (no /proc on macOS): major faults
+    return resource.getrusage(resource.RUSAGE_SELF).ru_majflt
 
 
 dev = model._vahana_device
