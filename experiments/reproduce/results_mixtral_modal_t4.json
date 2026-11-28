@@ -1,0 +1,58 @@
+{
+ "machine": {
+  "os": "Linux 4.19.0-gvisor",
+  "cpu": "x86_64",
+  "logical_cpus": 20,
+  "python": "3.12.16",
+  "ram_gb": 211.9,
+  "physical_cores": 20,
+  "gpu": "Tesla T4",
+  "gpu_gb": 14.6,
+  "torch": "2.15.0+cu132",
+  "vahana": "1.4.0"
+ },
+ "llama.cpp": {
+  "tag": "b12494",
+  "n_cpu_moe": "16",
+  "threads": "20",
+  "ngl": "99"
+ },
+ "vahana": {
+  "threads": "default"
+ },
+ "benchmark_text": {
+  "ratio_of_medians": 1.033,
+  "llama.cpp": {
+   "median": 8.280000000000001,
+   "min": 4.29,
+   "max": 12.69
+  },
+  "vahana": {
+   "median": 8.555,
+   "min": 7.68,
+   "max": 8.87
+  }
+ },
+ "real_prompts": {
+  "llama_n_cpu_moe_used": "20",
+  "decode_ratio_of_medians": 1.243,
+  "ttft_ratio_of_medians": 2.012,
+  "llama.cpp": {
+   "decode_median": 4.285,
+   "decode_min": 2.92,
+   "decode_max": 10.88,
+   "ttft_median": 5.019035
+  },
+  "vahana": {
+   "decode_median": 5.324999999999999,
+   "decode_min": 2.75,
+   "decode_max": 7.01,
+   "ttft_median": 2.495
+  }
+ },
+ "notes": [
+  "Modal T4 (15 GB), container requested 4 CPUs / 32 GB; it reported 20 CPUs and 212 GB (the host's), so both engines could use more. Shared cloud host: llama.cpp's runs varied widely.",
+  "llama.cpp's tuned --n-cpu-moe 16 did not complete a full llama-completion run (more GPU memory than llama-bench); the real-prompt runs used 20, which tuned slower (3.47 vs 7.03 tok/s).",
+  "Checkpoints: nm-testing/Mixtral-8x7B-Instruct-v0.1-W4A16-quantized (fp16 group scales) vs mradermacher Q4_K_M. Vahana commit 3ce250a."
+ ]
+}

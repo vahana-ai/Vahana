@@ -95,6 +95,17 @@ The second cell downloads about 35 GB and runs for about an hour. The models go 
 - **Why.** Both models (16.5 and 18.6 GB) exceed the Mac's 16 GB. The engines alternate, so each reads weights back from disk after the other ran. Vahana's cold-expert prefetch handles that; llama.cpp's Metal split does not, and its real-prompt decode fell to 0.86 tok/s. Even llama.cpp alone at its best (3.23 tok/s in `llama-bench`) is below Vahana's head-to-head medians.
 - **Not measured:** a Mac with enough memory for llama.cpp to keep the model on the GPU. There, expect llama.cpp to be faster.
 
-**Mixtral-8x7B on a free Colab T4 (12.7 GB RAM): not measurable there.** Both 4-bit files are about twice the RAM (Vahana's 24.5 GB, llama.cpp's 28.4 GB), so both engines read weights from disk on nearly every token. llama.cpp's best setting reached only 0.17 tok/s (`--n-cpu-moe 16 -t 2`; fewer CPU layers did not fit the GPU). The two head-to-heads did not finish within the scripts' time limits, and Colab recycled the runtime before the logs could be read, so there is no Vahana number. A fair Mixtral comparison needs about 32 GB of RAM (Kaggle's T4 machines have 31 GB); that run is pending.
+**Mixtral-8x7B (second model family), a T4 on Modal** (`results_mixtral_modal_t4.json`, `vs_modal.py`). The container asked for 4 CPUs and 32 GB but reported the host's 20 CPUs and 212 GB, so both engines had plenty of RAM; it is a shared cloud host, and llama.cpp's runs varied widely.
+
+| | llama.cpp | Vahana | |
+|---|---|---|---|
+| benchmark text, decode (6 runs each) | 8.28 tok/s (4.29–12.69) | 8.55 tok/s (7.68–8.87) | 1.03×, level |
+| five real prompts, decode (10 each) | 4.29 tok/s | **5.32 tok/s** | 1.24× |
+| time to first token, real prompts | 5.02 s | **2.50 s** | **2.0× sooner** |
+
+- **Decode is about level** on this model and machine. On real prompts Vahana won 6 of 10 runs, but llama.cpp ran at `--n-cpu-moe 20`, because its tuned 16 did not complete a full run (llama-bench needs less GPU memory than a real completion), and 20 tuned slower.
+- **First token is clearly faster** with Vahana, and steadier (2.2–3.8 s).
+- This model's 4-bit checkpoint stores fp16 group scales, which Vahana could not load before this run: support was added for it, with the same exact arithmetic.
+- On a free Colab T4 (12.7 GB RAM) the same comparison was not measurable: both files are about twice the RAM, llama.cpp reached only 0.17 tok/s, and the runtime was recycled before Vahana's run finished.
 
 **Quality against the bf16 original** (the same on any machine): Vahana's 4-bit has mean KL divergence 0.065 against llama.cpp Q4_K_M's 0.093. See [experiments/v15_quality](../v15_quality/README.md).
