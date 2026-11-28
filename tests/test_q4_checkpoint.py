@@ -13,6 +13,13 @@ from vahana import decode, loader, selftest
 G = 32
 
 
+def _read(path):
+    """Every tensor of a safetensors file, copied, with the file closed again (Windows cannot replace an open file)."""
+    from safetensors import safe_open
+    with safe_open(path, "pt") as h:
+        return {k: h.get_tensor(k).clone() for k in h.keys()}
+
+
 def _compress(W: torch.Tensor, sdt=torch.bfloat16):
     """compressed-tensors pack-quantized, symmetric int4, group G: int32 [R, K/8] (nibble i of word j = k 8j + i,
     stored q + 8) and bf16 scales [R, K/G]."""
@@ -30,10 +37,10 @@ def _compress(W: torch.Tensor, sdt=torch.bfloat16):
 
 
 def _q4_checkpoint(fam, d, sdt=torch.bfloat16):
-    from safetensors.torch import load_file, save_file
+    from safetensors.torch import save_file
     cfg, m = selftest.build(fam)
     m.save_pretrained(d)
-    sd = load_file(os.path.join(d, "model.safetensors"))
+    sd = _read(os.path.join(d, "model.safetensors"))
     out = {}
     for k, t in sd.items():
         quant = t.dim() == 2 and k.endswith(".weight") and (".self_attn." in k or ".experts." in k) \
@@ -88,7 +95,7 @@ def test_q4_checkpoint_loads_and_cpu_equals_gpu(fam, sdt, tmp_path, monkeypatch)
 
 def test_q4_cache_not_shared_between_checkpoints(tmp_path, monkeypatch):
     """Two checkpoints with the same tensor names (a model and its fine-tune) must not share converted experts."""
-    from safetensors.torch import load_file, save_file
+    from safetensors.torch import save_file
     for v in ("HOME", "USERPROFILE"):
         monkeypatch.setenv(v, str(tmp_path / "home"))
     a, b = str(tmp_path / "a"), str(tmp_path / "b")
@@ -97,7 +104,7 @@ def test_q4_cache_not_shared_between_checkpoints(tmp_path, monkeypatch):
     import shutil
     shutil.copytree(a, b)
     f = os.path.join(b, "model.safetensors")
-    sd = load_file(f)
+    sd = _read(f)
     for k in list(sd):
         if ".experts." in k and k.endswith(".weight_scale"):
             sd[k] = (sd[k].float() * 1.5).to(torch.bfloat16)      # a different model, identical index.json
