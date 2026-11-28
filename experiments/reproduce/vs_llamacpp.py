@@ -330,7 +330,8 @@ json.dump(out, open(os.path.join(RES, "summary.json"), "w"), indent=1)
 
 # ---------------------------------------------------------------- 4. table
 print("\n" + "=" * 72)
-print(f"{M.get('gpu', 'CPU only')} | {M.get('ram_gb', '?')} GB RAM | {M['os']} | vahana {M['vahana']} | llama.cpp {LLAMA_TAG}")
+where = M.get("gpu") or ("Apple GPU (llama.cpp's Metal); Vahana on the CPU" if SYSTEM == "Darwin" else "CPU only")
+print(f"{where} | {M.get('ram_gb', '?')} GB RAM | {M['os']} | vahana {M['vahana']} | llama.cpp {LLAMA_TAG}")
 if "benchmark_text" in out:
     d = out["benchmark_text"]
     print(f"{'benchmark text, decode':24s} llama.cpp {d['llama.cpp']['median']:6.2f} tok/s | "

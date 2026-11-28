@@ -1,0 +1,59 @@
+{
+ "machine": {
+  "chip": "Apple M4 (base), 10 cores",
+  "ram_gb": 16,
+  "macos": "26.3",
+  "python": "3.12.9",
+  "torch": "2.15.0",
+  "transformers": "5.24.1",
+  "vahana": "1.4.0 (fd84dc1, profile_decode from 8460ebd)",
+  "llama.cpp": "b12494 macos-arm64 (Metal)"
+ },
+ "selftest_cpu": "18/18 families give the same bits as the reference machine (isa neon)",
+ "llama_cpp_tuning_tok_s": {
+  "--n-cpu-moe 16": 0.93,
+  "20": 1.66,
+  "24": 2.44,
+  "28": 3.23,
+  "32": 2.86,
+  "0-12": "did not fit the GPU",
+  "best": "--n-cpu-moe 28 -t 10",
+  "checked by hand": {
+   "-ngl 0 (CPU only)": 2.42,
+   "--n-cpu-moe 48": "2.34 / 2.74"
+  }
+ },
+ "vahana": "CPU (NEON), 10 threads, cold-expert prefetch mode 3 (14 GB of experts, 16 GB RAM)",
+ "benchmark_text_decode_tok_s": {
+  "llama.cpp": {
+   "median": 2.795,
+   "min": 2.58,
+   "max": 3.01
+  },
+  "vahana": {
+   "median": 5.535,
+   "min": 5.07,
+   "max": 6.03
+  },
+  "ratio": 1.98
+ },
+ "real_prompts_decode_tok_s": {
+  "llama.cpp": {
+   "median": 0.86,
+   "min": 0.67,
+   "max": 1.27
+  },
+  "vahana": {
+   "median": 4.625,
+   "min": 4.11,
+   "max": 5.53
+  },
+  "ratio": 5.38
+ },
+ "real_prompts_ttft_s": {
+  "llama.cpp": 11.16,
+  "vahana": 5.87,
+  "ratio_llama_over_vahana": 1.9
+ },
+ "note": "Both models exceed the Mac's 16 GB; the engines alternate, so each reads weights back from disk after the other ran. llama.cpp alone (llama-bench) reached 3.23 tok/s at its best setting, still below Vahana's head-to-head medians."
+}
