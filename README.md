@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/vahana-ai/Vahana/main/docs/logo.png" width="140" alt="Vahana logo"></p>
+
 # Vahana
 
 **Exact inference and serving for Mixture-of-Experts models too big for your GPU.**
