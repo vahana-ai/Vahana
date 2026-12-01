@@ -2,7 +2,7 @@
 
 Each version's evidence is in `experiments/` (pre-registered bars, run logs, raw results). Missed bars are recorded there too.
 
-## Unreleased
+## 1.4.2 (2026-12-02)
 - **Canary:** `--bit` outside the value's width (e.g. 16 for bf16) and injection into a non-contiguous output now raise instead of silently flipping nothing (which read as a masked fault); unknown `--families` names are an argument error.
 - **Server:** the one-request-at-a-time path sends inputs to the model's own device when it was not loaded by Vahana.
 - **Batching guard:** per-row cache state held in a dict under an unknown name now raises, as tensors already did.
