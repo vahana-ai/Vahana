@@ -2,7 +2,13 @@
 
 # Vahana
 
-**Exact inference and serving for Mixture-of-Experts models too big for your GPU.**
+**Run Mixture-of-Experts models bigger than your GPU, faster than llama.cpp on small GPUs, and verify every answer bit for bit on any other machine.**
+
+- **Qwen3-30B on a 4 GB laptop GPU:** decode 1.57× llama.cpp on real prompts (15.3 vs 9.7 tok/s), first token 2.8× sooner (2.9 vs 8.2 s). Same machine, llama.cpp with Q4_K_M at its best settings, Vahana with a w4a16 checkpoint ([experiment](https://github.com/vahana-ai/Vahana/blob/main/experiments/v15_decode/README.md)).
+- **Free Colab T4:** decode 1.65–1.96×, first token 3.4× sooner. **16 GB Apple M4** (Vahana on the CPU, llama.cpp on Metal): decode 1.98–5.4×, first token 1.9× sooner.
+- **Where it loses:** on a plain CPU with no GPU, llama.cpp is about 3.5× faster at decode ([reproduce all of these](https://github.com/vahana-ai/Vahana/blob/main/experiments/reproduce/README.md)).
+- **Same answer on every machine:** your laptop's CPU, its GPU and an H100 give the same tokens and logits, so `vahana verify` can check an answer anywhere.
+- Works with any OpenAI-compatible client through `vahana serve`. MoE models only (Qwen3, DeepSeek, Mixtral, OLMoE and more; see [supported models](#supported-models)).
 
 Vahana (Sanskrit: *carrier*) runs Mixture-of-Experts language models on the hardware you have, from an H100 server down to a laptop with a 4 GB GPU:
 - the GPU runs attention, routing and everything else, plus a cache of the most-used experts;
@@ -22,10 +28,13 @@ Other engines change a request's output when the batch around it changes. In Vah
 ![Generate an answer with Qwen3-30B on a 4 GB laptop GPU, then verify it bit for bit on the same laptop's CPU (real output of Vahana 1.4.0, waits sped up)](docs/demo.gif)
 
 ## First five minutes
-Install Vahana, check this machine, run a small MoE model, and verify an answer:
+**One minute, no model download:** install, then check that this machine gives the reference bits on 18 tiny MoE models.
 ```bash
 pip install torch "vahana[gpu]"            # omit [gpu] on machines without an NVIDIA GPU
-vahana selftest                            # 18 tiny models: does this machine give the reference bits?
+vahana selftest                            # about a minute: "18/18 families give the same bits as the reference machine"
+```
+**Then a real model:** run a small MoE model and verify the answer on the CPU.
+```bash
 hf download allenai/OLMoE-1B-7B-0924 --local-dir models/OLMoE-1B-7B-0924     # 14 GB (pip install huggingface_hub)
 vahana run models/OLMoE-1B-7B-0924 --prompt "The capital of France is" --max-tokens 16 --receipt answer.json
 vahana verify answer.json --model models/OLMoE-1B-7B-0924 --device cpu       # PASS: the same bits on the CPU
