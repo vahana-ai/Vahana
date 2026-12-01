@@ -2,6 +2,10 @@
 
 Each version's evidence is in `experiments/` (pre-registered bars, run logs, raw results). Missed bars are recorded there too.
 
+## Unreleased
+- **The receipt format is a spec (D4).** [docs/receipt-spec.md](https://github.com/vahana-ai/Vahana/blob/main/docs/receipt-spec.md) defines `vahana-receipt/1` completely: fields, canonical JSON for the id, digests and chain, the exact sampler step by step, stopping rules and the checks. It ships with a JSON Schema, 28 frozen test vectors (valid, and damaged with the verdict each must get) and `vahana check`, a checker in one file using only the Python standard library: it reproduces Vahana's receipt ids and sampler bit for bit (10,000 of 10,000 draws), and with an engine's logits it checks digests and tokens too. `vahana verify` reports a malformed receipt instead of crashing. ([experiments/d4_receipt_spec](https://github.com/vahana-ai/Vahana/blob/main/experiments/d4_receipt_spec/README.md))
+- **Fix: two models in one process.** The CPU expert kernel keeps one table per layer slot, and preparing a second model overwrote the first model's slots, so the first model silently computed with the second model's experts. A model now re-registers its experts whenever another one has taken its slots. Single-model use was never affected; `vahana canary --every --receipt` was (it would have failed healthy machines from its second pass).
+
 ## 1.4.2 (2026-12-02)
 - **Canary:** `--bit` outside the value's width (e.g. 16 for bf16) and injection into a non-contiguous output now raise instead of silently flipping nothing (which read as a masked fault); unknown `--families` names are an argument error.
 - **Server:** the one-request-at-a-time path sends inputs to the model's own device when it was not loaded by Vahana.

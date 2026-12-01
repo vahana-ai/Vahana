@@ -49,6 +49,43 @@ def _weights_arg(w: torch.Tensor) -> torch.Tensor:
     return w.detach() if w.dtype in (torch.float32, torch.bfloat16) else w.detach().float()
 
 
+# The CPU kernel keeps one process-wide table of expert state per layer slot (weights, activation buffers, shared
+# expert, NX12 packs, router, GPU-cache residency). Two models in one process share slot numbers, so every
+# registration goes through kreg(), which records it on the layer; a layer whose slot another model has since taken
+# replays its registrations before it runs (ensure_registered / ensure_model). Without this, preparing a second model
+# made the first one compute silently with the second one's experts.
+_OWNER: dict = {}
+
+
+def kreg(base, name: str, *args) -> None:
+    """Call kernel registration `name` for base's slot and remember it (replayed if another model takes the slot)."""
+    import weakref
+    getattr(_hy.ext(), name)(base.spec.slot, *args)
+    base._kcalls[name] = args
+    _OWNER[base.spec.slot] = weakref.ref(base)
+
+
+def ensure_registered(base) -> None:
+    import weakref
+    o = _OWNER.get(base.spec.slot)
+    if o is not None and o() is base:
+        return
+    k = _hy.ext()
+    for name, args in base._kcalls.items():
+        getattr(k, name)(base.spec.slot, *args)
+    _OWNER[base.spec.slot] = weakref.ref(base)
+
+
+def ensure_model(model) -> None:
+    """Make the kernel hold this model's experts in every slot it uses (cheap when it already does)."""
+    lst = model.__dict__.get("_vahana_cpu_experts")
+    if lst is None:
+        lst = [m for m in model.modules() if isinstance(m, VahanaExperts)]
+        model.__dict__["_vahana_cpu_experts"] = lst       # plain attribute: not registered as submodules
+    for m in lst:
+        ensure_registered(m)
+
+
 class VahanaExperts(nn.Module):
     """Routed experts in CPU RAM, computed by the CPU twin kernel through the persistent worker."""
 
@@ -66,15 +103,16 @@ class VahanaExperts(nn.Module):
         g, u, d, bg, bu, bd = weights if weights is not None else expert_weights(spec, ex)
         self.g, self.u, self.d = cpu(g), cpu(u), cpu(d)
         k = _hy.ext()
-        k.register_layer(spec.slot, self.g, self.u, self.d)
+        self._kcalls = {}
+        kreg(self, "register_layer", self.g, self.u, self.d)
         if spec.act != "silu_glu" or spec.bias:
             f = lambda ts: [t.to("cpu", torch.float32).contiguous() for t in ts] if ts is not None else []
             self._b = (f(bg), f(bu), f(bd))
-            k.register_layer_act(spec.slot, ACT_IDS[spec.act], spec.alpha, spec.limit, *self._b)
+            kreg(self, "register_layer_act", ACT_IDS[spec.act], spec.alpha, spec.limit, *self._b)
         self.shared = None
         if shared is not None:
             self.shared = cpu(list(shared))
-            k.register_shared(spec.slot, *self.shared)
+            kreg(self, "register_shared", *self.shared)
         mats = [w for trip in zip(self.g, self.u, self.d) for w in trip] + (self.shared or [])
         need_gb = sum(w.numel() * 2 for w in mats) * 0.76 / 2**30
         nx_fast = getattr(k, "nx_fast", lambda: True)()      # portable builds: raw BF16 is faster than NX12
@@ -84,15 +122,16 @@ class VahanaExperts(nn.Module):
         if self.nx:
             pk = lambda W: _hy.nx_pack(W, place) if place else list(k.encode_nx(W))
             self._packs = [t for e in range(spec.E) for W in (self.g[e], self.u[e], self.d[e]) for t in pk(W)]
-            k.register_layer_nx(spec.slot, self._packs)
+            kreg(self, "register_layer_nx", self._packs)
             if self.shared is not None:
                 self._spacks = [t for W in self.shared for t in pk(W)]
-                k.register_shared_nx(spec.slot, self._spacks)
+                kreg(self, "register_shared_nx", self._spacks)
         from . import prefill
         prefill.register(self)                           # v1.3: the read-ahead plans layers in slot order
 
     def forward(self, hidden_states, top_k_index, top_k_weights):
         from . import prefill, runtime
+        ensure_registered(self)
         if prefill.wanted(hidden_states, self):          # v1.3: long prompts run these experts on the GPU
             return prefill.run(self, hidden_states, top_k_index, top_k_weights).to(hidden_states.dtype)
         out = runtime.moe(self.spec.slot, hidden_states, top_k_index, top_k_weights, self.numa)

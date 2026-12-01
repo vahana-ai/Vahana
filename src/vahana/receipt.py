@@ -242,8 +242,13 @@ def recompute(model, rec: dict, mode: str = "auto"):
 
 def verify(model, rec: dict, model_dir: str | None = None, mode: str = "auto", fp: dict | None = None) -> dict:
     """Re-run the receipt on this machine. Returns {"ok", "checks": {...}, "first_bad_step", "mode", ...}."""
+    from .receipt_check import format_errors
+    errs = format_errors(rec)
+    if errs:                                     # malformed: nothing else is meaningful (spec section 9)
+        return {"ok": False, "checks": {"format": False}, "first_bad_step": None, "mode": None, "steps": 0,
+                "errors": errs, "checked_on": _env(model)}
     checks = {}
-    checks["format"] = rec.get("format") == FORMAT
+    checks["format"] = True
     checks["intact"] = rec.get("receipt_id") == _body_id(rec)
     if model_dir is not None or fp is not None:
         theirs = rec["model"].get("fingerprint")

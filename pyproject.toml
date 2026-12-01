@@ -53,7 +53,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 # the CPU kernel, one library per instruction set (built by setup.py / csrc/build.py), and the selftest reference
-vahana = ["_build/*/vahana_kernel.so", "_build/*/vahana_kernel.dll", "_build/*/vahana_kernel.dylib", "golden_tiny.json", "csrc/*.cpp", "csrc/*.h", "csrc/*.py", "csrc/*.sh"]
+vahana = ["_build/*/vahana_kernel.so", "_build/*/vahana_kernel.dll", "_build/*/vahana_kernel.dylib", "golden_tiny.json", "schemas/*.json", "csrc/*.cpp", "csrc/*.h", "csrc/*.py", "csrc/*.sh"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

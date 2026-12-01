@@ -32,6 +32,8 @@ def generate(model, input_ids: torch.Tensor, attention_mask: torch.Tensor | None
     prefix_cache (v1.3, prefix.PrefixCache): reuse a stored prompt prefix's keys/values and prefill only the rest
     (batch 1, attention models; the logits are bit-identical to a full prefill)."""
     from transformers import StaticCache
+    from .experts import ensure_model
+    ensure_model(model)                           # another model in this process may hold the kernel's expert slots
     dev = input_ids.device
     graph = graph and dev.type == "cuda"          # CPU-only machines decode eagerly
     B, T = input_ids.shape

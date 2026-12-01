@@ -441,8 +441,8 @@ class CachedExperts(nn.Module):
         self._acnt = None                              # v1.4: adaptive.Adaptive's use counts for this layer (GPU)
         from . import prefill
         prefill.register(base, cached=self)
-        from . import hybrid as _hy
-        _hy.ext().register_resident(self.spec.slot, (lut >= 0).to(torch.uint8))      # the CPU job derives its mask
+        from .experts import kreg
+        kreg(base, "register_resident", (lut >= 0).to(torch.uint8))      # the CPU job derives its mask
 
     @staticmethod
     def supported(base) -> bool:
@@ -458,6 +458,8 @@ class CachedExperts(nn.Module):
 
     def forward(self, hidden_states, top_k_index, top_k_weights):
         from . import prefill, runtime
+        from .experts import ensure_registered
+        ensure_registered(self.base)
         if self._acnt is not None:                       # v1.4: count routed uses for the adaptive cache (speed only)
             f = top_k_index.reshape(-1)
             self._acnt.index_add_(0, f, torch.ones(f.shape[0], dtype=torch.float32, device=f.device))

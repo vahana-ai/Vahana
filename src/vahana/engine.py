@@ -123,6 +123,8 @@ class Engine:
     @torch.no_grad()
     def step(self):
         """Admit what fits, then one decode step for every active request."""
+        from .experts import ensure_model
+        ensure_model(self.model)
         self._admit()
         if not self.active:
             return
@@ -519,6 +521,8 @@ class HybridEngine:
 
     @torch.no_grad()
     def step(self):
+        from .experts import ensure_model
+        ensure_model(self.model)
         self._admit()
         if not self.active:
             return

@@ -1,0 +1,54 @@
+{
+ "format": "vahana-receipt/1",
+ "model": {
+  "type": "qwen3_moe",
+  "fingerprint": null
+ },
+ "prompt_ids": [
+  5,
+  17,
+  42,
+  99,
+  3,
+  250,
+  7,
+  64
+ ],
+ "decoding": {
+  "max_new_tokens": 5,
+  "eos_token_id": null,
+  "sampler": "vahana-exact-sampler/1",
+  "temperature": 1.0,
+  "top_p": 1.0,
+  "seed": 0,
+  "stop": "length"
+ },
+ "output_ids": [
+  380,
+  70,
+  371,
+  112,
+  128
+ ],
+ "logits": {
+  "dtype": "float32",
+  "rows": 5,
+  "chain": "fa017f1a799544bd21dbbbf8a94729f6882b4763dd16dd75eb9183c56b49980e",
+  "steps": [
+   "ed74f11033edf0db",
+   "c05de79b21ce2b4e",
+   "9f61fd9c8c8b9263",
+   "d80ebf5dc3ca6cee",
+   "34f6d13710bc49d5"
+  ]
+ },
+ "produced_on": {
+  "vahana": "1.4.2",
+  "transformers": "5.13.1",
+  "torch": "2.10.0+cpu",
+  "device": "cpu",
+  "platform": "win32",
+  "machine": "AMD64"
+ },
+ "receipt_id": "1c23d68b68f53d41fe3acabcc729973a4248cc1a7b5982978726fef22fe6205d"
+}

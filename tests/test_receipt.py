@@ -40,7 +40,7 @@ def test_receipt_roundtrip_and_tamper(fam, temp):
     model, p = _tiny(fam)
     smp = receipt.make_sampler(temp, 0.95, 3)
     r = decode.generate(model, p, max_new_tokens=6, return_logits=True, sampler=smp, graph=False)
-    rec = receipt.make(model, None, p, r, 6, None, smp, fp={"sha256": "x", "mode": "headers"})
+    rec = receipt.make(model, None, p, r, 6, None, smp, fp={"sha256": "0" * 64, "mode": "headers"})
     v = receipt.verify(model, rec)
     assert v["ok"], v
     assert v["mode"] == ("replay" if fam == "qwen3_5_moe_text" else "prefill")

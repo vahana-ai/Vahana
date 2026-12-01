@@ -2,6 +2,7 @@
 
   vahana run   MODEL_DIR --prompt "..." [--gpu-budget GB] [--max-tokens N]
   vahana serve MODEL_DIR [--gpu-budget GB] [--port 8000] [--host 127.0.0.1]
+  vahana check r.json [--logits l.json]      a receipt's format, id and stops without the model (spec: docs/receipt-spec.md)
   vahana canary [--device all] [--json r.json]   every device here: same bits as every other machine? (D7)
   vahana selftest [--device cpu|cuda]        tiny models of 18 families: same bits as the reference H100?
   vahana doctor [MODEL_DIR ...]              this machine, and how each model would run here (and how fast)
@@ -121,12 +122,14 @@ def _verify(args) -> int:
     t = time.time()
     v = _rc.verify(model, rec, args.model, args.mode)
     v["seconds"] = round(time.time() - t, 2)
-    prod = rec.get("produced_on", {})
+    prod = rec.get("produced_on") if isinstance(rec, dict) and isinstance(rec.get("produced_on"), dict) else {}
     print(f"vahana verify: {'PASS' if v['ok'] else 'FAIL'}  ({v['steps']} tokens, {v['mode']}, {v['seconds']}s)")
     print(f"  produced on {prod.get('device')} {prod.get('isa', '')} {prod.get('platform')}; checked on "
           f"{v['checked_on'].get('device')} {v['checked_on'].get('isa', '')} {v['checked_on'].get('platform')}")
     for k, ok in v["checks"].items():
         print(f"  {k:11s} {'ok' if ok else 'MISMATCH'}")
+    for e in v.get("errors", []):
+        print(f"  error: {e}")
     if v["first_bad_step"] is not None:
         print(f"  first differing step: {v['first_bad_step']}")
     if os.environ.get("VAHANA_VERIFY_JSON"):
@@ -140,6 +143,9 @@ def main(argv=None):
         from . import __version__
         print(f"vahana {__version__}")
         return 0
+    if argv[:1] == ["check"]:                         # D4: check a receipt without the model (standard library only)
+        from .receipt_check import main as check
+        return check(argv[1:])
     if argv[:1] == ["canary"]:                        # D7: cross-vendor hardware check (golden answers per device)
         from .canary import main as canary
         return canary(argv[1:])

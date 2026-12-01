@@ -1,0 +1,56 @@
+{
+ "format": "vahana-receipt/1",
+ "model": {
+  "type": "deepseek_v3",
+  "fingerprint": {
+   "sha256": "c2019c1dc08f5316f89719fde522b9c5a622ae61349d4f6aaa6fa2fd0facf868",
+   "mode": "headers",
+   "files": 1,
+   "bytes": 2322480
+  }
+ },
+ "prompt_ids": [
+  5,
+  17,
+  42,
+  99,
+  3,
+  250,
+  7,
+  64
+ ],
+ "decoding": {
+  "max_new_tokens": 5,
+  "eos_token_id": null,
+  "sampler": "greedy",
+  "stop": "length"
+ },
+ "output_ids": [
+  352,
+  85,
+  0,
+  327,
+  85
+ ],
+ "logits": {
+  "dtype": "float32",
+  "rows": 5,
+  "chain": "74e8147ee4454c1bc453d462ca831cc96dfe05b3f2a2cc04cdb5748e16fe580e",
+  "steps": [
+   "e49855fbde5f0577",
+   "b2ab89d57474e443",
+   "7494e87d2715e404",
+   "5283aa8512c07ff0",
+   "036596b348bc8033"
+  ]
+ },
+ "produced_on": {
+  "vahana": "1.4.2",
+  "transformers": "5.13.1",
+  "torch": "2.10.0+cpu",
+  "device": "cpu",
+  "platform": "win32",
+  "machine": "AMD64"
+ },
+ "receipt_id": "86b1ed3e419c4fd94db38db1e8abb0972a91f9beb6c2b4fa1b1e73756cac5f2f"
+}

@@ -1,0 +1,435 @@
+{
+ "format": "vahana-receipt-vectors/1",
+ "spec": "docs/receipt-spec.md",
+ "prompt_ids": [
+  5,
+  17,
+  42,
+  99,
+  3,
+  250,
+  7,
+  64
+ ],
+ "vectors": [
+  {
+   "receipt": "v01_olmoe_greedy_length.json",
+   "note": "attention model, greedy, stopped at max_new_tokens",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": true,
+    "logits": true,
+    "tokens": true,
+    "first_bad_step": null,
+    "model_verify": true
+   },
+   "logits": "v01_olmoe_greedy_length.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "v02_olmoe_sampled_length.json",
+   "note": "exact sampler T=0.7 top_p=0.9 seed=11",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": true,
+    "logits": true,
+    "tokens": true,
+    "first_bad_step": null,
+    "model_verify": true
+   },
+   "logits": "v02_olmoe_sampled_length.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "v03_olmoe_greedy_eos.json",
+   "note": "ends on an EOS token (eos_token_id is a sorted list)",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": true,
+    "logits": true,
+    "tokens": true,
+    "first_bad_step": null,
+    "model_verify": true
+   },
+   "logits": "v03_olmoe_greedy_eos.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "v04_olmoe_sampled_client_stop.json",
+   "note": "the caller stopped after 3 tokens (stop: client)",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": true,
+    "logits": true,
+    "tokens": true,
+    "first_bad_step": null,
+    "model_verify": true
+   },
+   "logits": "v04_olmoe_sampled_client_stop.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "v08_olmoe_legacy_no_stop.json",
+   "note": "a receipt made before 1.4.1 (no stop field)",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": true,
+    "logits": true,
+    "tokens": true,
+    "first_bad_step": null,
+    "model_verify": true
+   },
+   "logits": "v08_olmoe_legacy_no_stop.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "v05_qwen3_moe_sampled_unit_floats_null_fp.json",
+   "note": "temperature 1.0 and top_p 1.0 must serialize as 1.0; fingerprint null (weights not named)",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": true,
+    "logits": true,
+    "tokens": true,
+    "first_bad_step": null,
+    "model_verify": true
+   },
+   "logits": "v05_qwen3_moe_sampled_unit_floats_null_fp.logits.json",
+   "family": "qwen3_moe"
+  },
+  {
+   "receipt": "v06_deepseek_v3_greedy.json",
+   "note": "multi-head latent attention",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": true,
+    "logits": true,
+    "tokens": true,
+    "first_bad_step": null,
+    "model_verify": true
+   },
+   "logits": "v06_deepseek_v3_greedy.logits.json",
+   "family": "deepseek_v3"
+  },
+  {
+   "receipt": "v07_qwen3_5_sampled_logits_only.json",
+   "note": "linear attention; re-running the model depends on the transformers version, so only the logits-level checks are frozen",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": true,
+    "logits": true,
+    "tokens": true,
+    "first_bad_step": null,
+    "model_verify": null
+   },
+   "logits": "v07_qwen3_5_sampled_logits_only.logits.json",
+   "family": "qwen3_5_moe_text"
+  },
+  {
+   "receipt": "d01_edited_token_rehashed.json",
+   "note": "token 3 changed and the id recomputed: well formed, but token 3 does not follow from its logits",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": true,
+    "logits": true,
+    "tokens": false,
+    "first_bad_step": 3,
+    "model_verify": false
+   },
+   "logits": "d01_edited_token_rehashed.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d02_edited_token_not_rehashed.json",
+   "note": "token 3 changed, id left alone: the edit shows",
+   "expect": {
+    "format": true,
+    "intact": false,
+    "stops": true,
+    "logits": true,
+    "tokens": false,
+    "first_bad_step": 3,
+    "model_verify": false
+   },
+   "logits": "d02_edited_token_not_rehashed.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d03_edited_step_digest.json",
+   "note": "step 2's digest changed (id recomputed)",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": true,
+    "logits": false,
+    "tokens": true,
+    "first_bad_step": 2,
+    "model_verify": false
+   },
+   "logits": "d03_edited_step_digest.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d04_wrong_format.json",
+   "note": "an unknown format string",
+   "expect": {
+    "format": false,
+    "intact": null,
+    "stops": null,
+    "logits": null,
+    "tokens": null,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d04_wrong_format.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d05_missing_logits.json",
+   "note": "the logits field is missing",
+   "expect": {
+    "format": false,
+    "intact": null,
+    "stops": null,
+    "logits": null,
+    "tokens": null,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d06_extra_field.json",
+   "note": "an unknown top-level field",
+   "expect": {
+    "format": false,
+    "intact": null,
+    "stops": null,
+    "logits": null,
+    "tokens": null,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d06_extra_field.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d07_greedy_with_temperature.json",
+   "note": "a greedy receipt carrying sampler settings",
+   "expect": {
+    "format": false,
+    "intact": null,
+    "stops": null,
+    "logits": null,
+    "tokens": null,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d07_greedy_with_temperature.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d08_rows_mismatch.json",
+   "note": "logits.rows does not match output_ids",
+   "expect": {
+    "format": false,
+    "intact": null,
+    "stops": null,
+    "logits": null,
+    "tokens": null,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d08_rows_mismatch.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d09_top_p_over_one.json",
+   "note": "top_p above 1",
+   "expect": {
+    "format": false,
+    "intact": null,
+    "stops": null,
+    "logits": null,
+    "tokens": null,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d09_top_p_over_one.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d10_eos_inside.json",
+   "note": "an EOS token before the end: generation should have stopped there",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": false,
+    "logits": true,
+    "tokens": true,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d10_eos_inside.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d11_client_stop_on_eos.json",
+   "note": "claims a caller stop but ends on EOS",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": false,
+    "logits": true,
+    "tokens": true,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d11_client_stop_on_eos.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d12_longer_than_limit.json",
+   "note": "six tokens with max_new_tokens 4",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": false,
+    "logits": true,
+    "tokens": true,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d12_longer_than_limit.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d13_edited_prompt.json",
+   "note": "the prompt changed (id recomputed): well formed and consistent with the recorded logits, so only re-running the model catches it (at step 0)",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": true,
+    "logits": true,
+    "tokens": true,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d13_edited_prompt.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d15_negative_token.json",
+   "note": "a negative token id",
+   "expect": {
+    "format": false,
+    "intact": null,
+    "stops": null,
+    "logits": null,
+    "tokens": null,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d15_negative_token.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d16_uppercase_chain.json",
+   "note": "hex must be lowercase",
+   "expect": {
+    "format": false,
+    "intact": null,
+    "stops": null,
+    "logits": null,
+    "tokens": null,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d16_uppercase_chain.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d17_empty_output.json",
+   "note": "no output tokens",
+   "expect": {
+    "format": false,
+    "intact": null,
+    "stops": null,
+    "logits": null,
+    "tokens": null,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d17_empty_output.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d18_unknown_sampler.json",
+   "note": "a sampler this format does not define",
+   "expect": {
+    "format": false,
+    "intact": null,
+    "stops": null,
+    "logits": null,
+    "tokens": null,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d18_unknown_sampler.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d19_float_seed.json",
+   "note": "the seed must be an integer",
+   "expect": {
+    "format": false,
+    "intact": null,
+    "stops": null,
+    "logits": null,
+    "tokens": null,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d19_float_seed.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d20_unknown_fingerprint_mode.json",
+   "note": "an unknown fingerprint mode",
+   "expect": {
+    "format": false,
+    "intact": null,
+    "stops": null,
+    "logits": null,
+    "tokens": null,
+    "first_bad_step": null,
+    "model_verify": false
+   },
+   "logits": "d20_unknown_fingerprint_mode.logits.json",
+   "family": "olmoe"
+  },
+  {
+   "receipt": "d14_edited_logit_value.json",
+   "note": "the receipt is genuine; the supplied logits differ at step 4 (logits from a different engine or a fault)",
+   "expect": {
+    "format": true,
+    "intact": true,
+    "stops": true,
+    "logits": false,
+    "tokens": true,
+    "first_bad_step": 4,
+    "model_verify": true
+   },
+   "logits": "d14_edited_logit_value.logits.json",
+   "family": "olmoe"
+  }
+ ]
+}

@@ -97,6 +97,8 @@ Tested so far:
 
 A receipt shows that these weights compute this output for this prompt and these settings. It is not signed, so it does not show who ran it.
 
+The format is an open spec, [`vahana-receipt/1`](https://github.com/vahana-ai/Vahana/blob/main/docs/receipt-spec.md), with a JSON Schema, frozen test vectors and a standalone checker that uses only the Python standard library (`vahana check answer.json`, or copy [`receipt_check.py`](https://github.com/vahana-ai/Vahana/blob/main/src/vahana/receipt_check.py) into any project). Any engine that produces the same logits can issue and check these receipts.
+
 ## Results
 Full tables, the machines used, and the misses are in **[docs/benchmarks.md](https://github.com/vahana-ai/Vahana/blob/main/docs/benchmarks.md)**. Highlights (H100 NVL server, and a laptop with an RTX 3050 Ti 4 GB and 15 GB of RAM):
 

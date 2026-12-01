@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vahana-ai/Vahana/blob/main/src/vahana/schemas/receipt-1.schema.json",
+  "title": "vahana-receipt/1",
+  "description": "A Vahana receipt: one generation, checkable bit for bit on any hardware. Spec: docs/receipt-spec.md",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "model", "prompt_ids", "decoding", "output_ids", "logits", "produced_on", "receipt_id"],
+  "properties": {
+    "format": {"const": "vahana-receipt/1"},
+    "model": {
+      "type": "object",
+      "required": ["type", "fingerprint"],
+      "properties": {
+        "type": {"type": "string", "minLength": 1},
+        "fingerprint": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "required": ["sha256", "mode"],
+              "properties": {
+                "sha256": {"$ref": "#/$defs/hex64"},
+                "mode": {"enum": ["headers", "full"]},
+                "files": {"type": "integer", "minimum": 0},
+                "bytes": {"type": "integer", "minimum": 0}
+              }
+            }
+          ]
+        }
+      }
+    },
+    "prompt_ids": {"$ref": "#/$defs/token_ids"},
+    "decoding": {
+      "type": "object",
+      "required": ["max_new_tokens", "eos_token_id", "sampler"],
+      "properties": {
+        "max_new_tokens": {"type": "integer", "minimum": 1},
+        "eos_token_id": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "integer", "minimum": 0},
+            {"type": "array", "items": {"type": "integer", "minimum": 0}}
+          ]
+        },
+        "sampler": {"enum": ["greedy", "vahana-exact-sampler/1"]},
+        "temperature": {"type": "number", "exclusiveMinimum": 0},
+        "top_p": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "seed": {"type": "integer"},
+        "stop": {"enum": ["eos", "length", "client"]}
+      },
+      "additionalProperties": false,
+      "if": {"properties": {"sampler": {"const": "greedy"}}},
+      "then": {"not": {"anyOf": [{"required": ["temperature"]}, {"required": ["top_p"]}, {"required": ["seed"]}]}},
+      "else": {"required": ["temperature", "top_p", "seed"]}
+    },
+    "output_ids": {"$ref": "#/$defs/token_ids"},
+    "logits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dtype", "rows", "chain", "steps"],
+      "properties": {
+        "dtype": {"const": "float32"},
+        "rows": {"type": "integer", "minimum": 1},
+        "chain": {"$ref": "#/$defs/hex64"},
+        "steps": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[0-9a-f]{16}$"}}
+      }
+    },
+    "produced_on": {"type": "object"},
+    "receipt_id": {"$ref": "#/$defs/hex64"}
+  },
+  "$defs": {
+    "hex64": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "token_ids": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 0}}
+  }
+}

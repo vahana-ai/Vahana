@@ -1,0 +1,45 @@
+{
+ "format": "vahana-receipt/1",
+ "model": {
+  "type": "olmoe",
+  "fingerprint": {
+   "sha256": "216371b870e4198ec012ba992bd09dab0a634796f9c37aaf41d5ae93f4df6301",
+   "mode": "headers",
+   "files": 1,
+   "bytes": 2125336
+  }
+ },
+ "prompt_ids": [
+  5,
+  17,
+  42,
+  99,
+  3,
+  250,
+  7,
+  64
+ ],
+ "decoding": {
+  "max_new_tokens": 6,
+  "eos_token_id": null,
+  "sampler": "greedy",
+  "stop": "length"
+ },
+ "output_ids": [
+  196,
+  196,
+  196,
+  485,
+  196,
+  485
+ ],
+ "produced_on": {
+  "vahana": "1.4.2",
+  "transformers": "5.13.1",
+  "torch": "2.10.0+cpu",
+  "device": "cpu",
+  "platform": "win32",
+  "machine": "AMD64"
+ },
+ "receipt_id": "a9038d05d8cc5f61a9c718a0d20eb4dd8e595f99b1da86f98435f5758196ac34"
+}

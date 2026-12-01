@@ -98,7 +98,8 @@ class Adaptive:
         for i in touched:
             m = self.layers[i]
             m.lut.copy_(m.lut_cpu)
-            _hy.ext().register_resident(m.spec.slot, (m.lut_cpu >= 0).to(torch.uint8))
+            from .experts import kreg
+            kreg(m.base, "register_resident", (m.lut_cpu >= 0).to(torch.uint8))
 
     def _round(self, cached, limit):
         gain, e_in, e_out = self._best(cached)

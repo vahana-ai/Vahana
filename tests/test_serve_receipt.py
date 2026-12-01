@@ -33,7 +33,7 @@ def _state(fam, slots):
     cfg, m = selftest.build(fam)
     model, _ = loader.prepare(m)
     tok = _Tok(cfg.vocab_size, eos=None)
-    return server._State(model, tok, "tiny", slots=slots, max_len=512, fp={"sha256": "tiny", "mode": "headers"})
+    return server._State(model, tok, "tiny", slots=slots, max_len=512, fp={"sha256": "0" * 64, "mode": "headers"})
 
 
 PROMPTS = ["the quick brown fox", "exact inference on any machine", "a", "mixture of experts models, "
@@ -146,7 +146,7 @@ def test_receipt_without_fingerprint_reports_weights_unchecked():          # rev
     st._fp = None
     rec = _ask(st, 0, max_tokens=4)[4]
     assert rec["model"]["fingerprint"] is None
-    v = receipt.verify(st.model, rec, fp={"sha256": "tiny", "mode": "headers"})
+    v = receipt.verify(st.model, rec, fp={"sha256": "0" * 64, "mode": "headers"})
     assert v["checks"]["weights"] is False and not v["ok"]
 
 

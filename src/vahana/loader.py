@@ -419,7 +419,8 @@ def _prefetch(model, log=None) -> dict:
                 continue
             Wc = W.detach().to("cpu", torch.bfloat16).contiguous()
             _ROUTERS.append(Wc)
-            k.register_router(m.spec.slot, Wc)
+            from .experts import kreg
+            kreg(getattr(m, "base", m), "register_router", Wc)
             n += 1
     k.set_prefetch(mode)
     info = {"mode": mode, "streamed_gb": round(need, 1), "routers": n}
