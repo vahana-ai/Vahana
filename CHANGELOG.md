@@ -2,6 +2,10 @@
 
 Each version's evidence is in `experiments/` (pre-registered bars, run logs, raw results). Missed bars are recorded there too.
 
+## Unreleased
+- **Receipts from the server (D1).** `vahana serve` returns a verifiable receipt when a request adds `"receipt": true` (both `/v1/completions` and `/v1/chat/completions`; in the last chunk when streaming). Receipts from a continuous batch are identical to the same request run alone, and `vahana verify` checks them on any machine. Requests without it record nothing. Receipts now record why generation stopped (`eos`, `length`, or `client` for a stop string), so an answer cut short by a stop string still verifies. ([experiments/d1_serve_receipts](https://github.com/vahana-ai/Vahana/blob/main/experiments/d1_serve_receipts/README.md))
+- README: the demo GIF uses an absolute URL (relative links break on PyPI; CI's link test caught it).
+
 ## 1.4.0 (2026-11-29)
 - **Faster decode on small GPUs, same bits.**
   - On GPUs under 12 GB:

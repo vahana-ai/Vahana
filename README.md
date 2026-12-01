@@ -77,6 +77,8 @@ vahana run    /models/Qwen3-30B-A3B --prompt "..." --receipt answer.json      # 
 vahana verify answer.json --model /models/Qwen3-30B-A3B                      # on any machine: PASS or FAIL
 vahana bench  /models/Qwen3-30B-A3B --json bench.json                         # speed, memory, and a receipt check
 ```
+The server returns receipts too: add `"receipt": true` to a `/v1/completions` or `/v1/chat/completions` request and the response carries `vahana_receipt` (in the last chunk when streaming). A receipt for an answer served inside a continuous batch is identical to the same request run alone.
+
 A receipt records:
 - the prompt's token ids and the decoding settings;
 - a fingerprint of the weights;

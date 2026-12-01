@@ -173,9 +173,20 @@ def _env(model) -> dict:
     return env
 
 
+def stop_reason(output_ids, max_new_tokens: int, eos_token_id=None) -> str:
+    """Why generation ended: 'eos', 'length', or 'client' (stopped early by the caller, e.g. a stop string)."""
+    eos = set(eos_token_id) if isinstance(eos_token_id, (list, tuple, set)) else (
+        {eos_token_id} if eos_token_id is not None else set())
+    if output_ids and output_ids[-1] in eos:
+        return "eos"
+    return "length" if len(output_ids) >= int(max_new_tokens) else "client"
+
+
 def make(model, model_dir: str | None, prompt_ids, result: dict, max_new_tokens: int, eos_token_id=None,
-         sampler: ExactSampler | None = None, fp: dict | None = None) -> dict:
-    """A receipt for one generate() call (batch of 1, return_logits=True)."""
+         sampler: ExactSampler | None = None, fp: dict | None = None, stop: str | None = None) -> dict:
+    """A receipt for one generate() call (batch of 1, return_logits=True). stop (D1): 'eos' | 'length' | 'client';
+    a 'client' stop (a stop string) ended the answer early: every token in it is still checked, only the stopping
+    point is the caller's choice."""
     out = [int(t) for t in result["ids"].view(-1).tolist()]
     lg = result["logits"]
     lg = lg.reshape(-1, lg.shape[-1])
@@ -187,7 +198,8 @@ def make(model, model_dir: str | None, prompt_ids, result: dict, max_new_tokens:
                   "fingerprint": fp if fp is not None else (fingerprint(model_dir) if model_dir else None)},
         "prompt_ids": [int(t) for t in prompt_ids.view(-1).tolist()],
         "decoding": {"max_new_tokens": int(max_new_tokens), "eos_token_id": eos,
-                     **(sampler.params() if sampler is not None else {"sampler": "greedy"})},
+                     **(sampler.params() if sampler is not None else {"sampler": "greedy"}),
+                     **({"stop": stop} if stop is not None else {})},
         "output_ids": out,
         "logits": {"dtype": "float32", "rows": len(digs), "chain": chain(digs), "steps": [d[:16] for d in digs]},
         "produced_on": _env(model),
@@ -221,7 +233,11 @@ def recompute(model, rec: dict, mode: str = "auto"):
     smp = None if d["sampler"] == "greedy" else ExactSampler(d["temperature"], d["top_p"], d["seed"])
     r = decode.generate(model, p, max_new_tokens=d["max_new_tokens"], eos_token_id=d["eos_token_id"],
                         return_logits=True, sampler=smp, graph=dev.type == "cuda")
-    return r["logits"].reshape(-1, r["logits"].shape[-1]).float(), [int(t) for t in r["ids"].view(-1).tolist()], mode
+    lg = r["logits"].reshape(-1, r["logits"].shape[-1]).float()
+    ids = [int(t) for t in r["ids"].view(-1).tolist()]
+    if d.get("stop") == "client":                # the caller stopped early: compare the steps it kept
+        lg, ids = lg[:len(out)], ids[:len(out)]
+    return lg, ids, mode
 
 
 def verify(model, rec: dict, model_dir: str | None = None, mode: str = "auto", fp: dict | None = None) -> dict:
@@ -251,7 +267,10 @@ def verify(model, rec: dict, model_dir: str | None = None, mode: str = "auto", f
         eos = d["eos_token_id"]
         eos = set(eos) if isinstance(eos, list) else ({eos} if eos is not None else set())
         stop = next((i for i, t in enumerate(out[:-1]) if t in eos), None)
-        checks["stops"] = stop is None and (len(out) == d["max_new_tokens"] or out[-1] in eos)
+        if d.get("stop") == "client":            # ended early by the caller: no EOS inside, not over the limit
+            checks["stops"] = stop is None and 0 < len(out) <= d["max_new_tokens"] and out[-1] not in eos
+        else:
+            checks["stops"] = stop is None and (len(out) == d["max_new_tokens"] or out[-1] in eos)
     checks["tokens"] = ids == out
     tok_bad = next((i for i, (a, b) in enumerate(zip(ids, out)) if a != b), None)
     first = min([x for x in (bad, tok_bad) if x is not None], default=None)

@@ -230,7 +230,7 @@ def main(argv=None):
         return 0
     from .server import serve
     serve(model, tok, host=args.host, port=args.port, name=args.name or os.path.basename(args.model.rstrip("/")),
-          slots=args.slots, max_len=args.max_len)
+          slots=args.slots, max_len=args.max_len, model_dir=args.model)
     return 0
 
 

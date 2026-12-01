@@ -6,8 +6,12 @@ list), stream (false).
 v0.4-b: requests share decode steps through engine.Engine (continuous batching); every response is bit-identical to
 running that request alone (v0.4-c: also for models with recurrent / linear-attention layers).
 
-Determinism: greedy decoding is bit-exact. With temperature > 0, tokens are drawn on the host from the step's fp32
-logits with a torch.Generator seeded by `seed`, so the same request always returns the same text.
+Determinism: greedy decoding is bit-exact. With temperature > 0, tokens are drawn on the host by Vahana's exact sampler
+seeded by `seed`, so the same request always returns the same text on every machine.
+
+D1 (receipts from the server): add "receipt": true to a request and the response carries "vahana_receipt", the same
+vahana-receipt/1 object `vahana run --receipt` writes (in the last chunk when streaming). `vahana verify` checks it on
+any machine, bit for bit, including answers produced inside a continuous batch. Requests without it record nothing.
 """
 from __future__ import annotations
 
@@ -30,8 +34,9 @@ def make_sampler(temperature: float, top_p: float, seed: int):
 
 
 class _State:
-    def __init__(self, model, tok, name, slots=16, max_len=4096):
+    def __init__(self, model, tok, name, slots=16, max_len=4096, model_dir=None, fp=None):
         self.model, self.tok, self.name = model, tok, name
+        self.model_dir, self._fp = model_dir, fp
         self.lock = threading.Lock()
         self.engine = None
         from . import engine as _engine
@@ -61,20 +66,40 @@ class _State:
             except Exception as e:  # noqa: BLE001 - end the affected requests, keep serving
                 eng.fail_all(f"{type(e).__name__}: {str(e)[:300]}")
 
-    def submit(self, ids, max_new, sampler, on_token):
-        r = self.engine.submit(ids, max_new, eos_token_id=self.eos, sampler=sampler, on_token=on_token)
+    def submit(self, ids, max_new, sampler, on_token, record_logits=False):
+        r = self.engine.submit(ids, max_new, eos_token_id=self.eos, sampler=sampler, on_token=on_token,
+                               record_logits=record_logits)
         with self.cv:
             self.cv.notify()
         return r
 
+    def fingerprint(self):
+        """The weights' fingerprint for receipts, computed once (headers only: fast)."""
+        if self._fp is None and self.model_dir is not None:
+            from .receipt import fingerprint
+            self._fp = fingerprint(self.model_dir)
+        return self._fp
+
+
+def _receipt(st: _State, ids, out_ids, logits, max_tokens, sampler):
+    from . import receipt as _rc
+    if sampler is not None:                      # the receipt records the request's settings, not the advanced step
+        sampler = _rc.ExactSampler(sampler.temperature, sampler.top_p, sampler.seed)
+    res = {"ids": torch.tensor([out_ids], dtype=torch.long), "logits": logits}
+    return _rc.make(st.model, None, ids, res, max_tokens, st.eos, sampler, fp=st.fingerprint(),
+                    stop=_rc.stop_reason(out_ids, max_tokens, st.eos))
+
 
 def _run(st: _State, text: str, req: dict, emit=None):
-    """Generate for one prompt; emit(delta_text) is called as text arrives. Returns (text, finish, n_in, n_out)."""
+    """Generate for one prompt; emit(delta_text) is called as text arrives.
+    Returns (text, finish, n_in, n_out, receipt or None)."""
     ids = st.tok(text, return_tensors="pt").input_ids.to(getattr(st.model, "_vahana_device", "cuda"))
     max_tokens = int(req.get("max_tokens") or 16)
     stops = req.get("stop") or []
     stops = [stops] if isinstance(stops, str) else list(stops)
     sampler = make_sampler(float(req.get("temperature") or 0), float(req.get("top_p") or 1.0), int(req.get("seed") or 0))
+    want = bool(req.get("receipt"))
+    rec = None
     out_ids: list[int] = []
     state = {"text": "", "sent": 0, "finish": "length"}
 
@@ -101,30 +126,38 @@ def _run(st: _State, text: str, req: dict, emit=None):
         # or break the shared decode loop.
         q: queue.Queue = queue.Queue()
         user_emit, emit = emit, (lambda d: q.put(d))
-        req = st.submit(ids[0].tolist(), max_tokens, sampler, lambda t: on_token(torch.tensor([[t]])))
+        r = st.submit(ids[0].tolist(), max_tokens, sampler, lambda t: on_token(torch.tensor([[t]])),
+                      record_logits=want)
         while True:
             try:
                 d = q.get(timeout=0.05)
             except queue.Empty:
-                if req.done.is_set() and q.empty():
+                if r.done.is_set() and q.empty():
                     break
                 continue
             if user_emit is not None:
                 user_emit(d)
-        if req.error:
-            raise RuntimeError(req.error)
+        if r.error:
+            raise RuntimeError(r.error)
         emit = user_emit
+        if want:
+            rec = _receipt(st, ids, list(r.ids), torch.stack(r.logits), max_tokens, sampler)
     else:
         with st.lock:
-            decode.generate(st.model, ids, max_new_tokens=max_tokens, sampler=sampler, on_token=on_token)
+            g = decode.generate(st.model, ids, max_new_tokens=max_tokens, sampler=sampler, on_token=on_token,
+                                return_logits=want)
+        if want:
+            lg = g["logits"]
+            rec = _receipt(st, ids, [int(t) for t in g["ids"].view(-1).tolist()], lg.reshape(-1, lg.shape[-1]),
+                           max_tokens, sampler)
     if emit is not None and len(state["text"]) > state["sent"]:
         emit(state["text"][state["sent"]:])
-    return state["text"], state["finish"], ids.shape[1], len(out_ids)
+    return state["text"], state["finish"], ids.shape[1], len(out_ids), rec
 
 
 def serve(model, tok, host: str = "127.0.0.1", port: int = 8000, name: str = "vahana-model", slots: int = 16,
-          max_len: int = 4096):
-    st = _State(model, tok, name, slots=slots, max_len=max_len)
+          max_len: int = 4096, model_dir: str | None = None):
+    st = _State(model, tok, name, slots=slots, max_len=max_len, model_dir=model_dir)
 
     class H(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -199,20 +232,25 @@ def serve(model, tok, host: str = "127.0.0.1", port: int = 8000, name: str = "va
                         {"index": 0, "text": delta, "finish_reason": None}
                     send(json.dumps({"id": rid, "object": obj + ".chunk" if chat else obj, "created": created,
                                      "model": st.name, "choices": [ch]}))
-                _, finish, _, _ = _run(st, text, req, emit)
+                _, finish, _, _, rec = _run(st, text, req, emit)
                 end = {"index": 0, "delta": {}, "finish_reason": finish} if chat else \
                     {"index": 0, "text": "", "finish_reason": finish}
-                send(json.dumps({"id": rid, "object": obj + ".chunk" if chat else obj, "created": created,
-                                 "model": st.name, "choices": [end]}))
+                last = {"id": rid, "object": obj + ".chunk" if chat else obj, "created": created,
+                        "model": st.name, "choices": [end]}
+                if rec is not None:
+                    last["vahana_receipt"] = rec
+                send(json.dumps(last))
                 send("[DONE]")
                 self.wfile.write(b"0\r\n\r\n")
                 return
-            out, finish, n_in, n_out = _run(st, text, req)
+            out, finish, n_in, n_out, rec = _run(st, text, req)
             choice = {"index": 0, "message": {"role": "assistant", "content": out}, "finish_reason": finish} \
                 if chat else {"index": 0, "text": out, "finish_reason": finish}
-            self._json(200, {"id": rid, "object": obj, "created": created, "model": st.name, "choices": [choice],
-                             "usage": {"prompt_tokens": n_in, "completion_tokens": n_out,
-                                       "total_tokens": n_in + n_out}})
+            body = {"id": rid, "object": obj, "created": created, "model": st.name, "choices": [choice],
+                    "usage": {"prompt_tokens": n_in, "completion_tokens": n_out, "total_tokens": n_in + n_out}}
+            if rec is not None:
+                body["vahana_receipt"] = rec
+            self._json(200, body)
 
     srv = ThreadingHTTPServer((host, port), H)
     mode = f"continuous batching, {slots} slots" if st.engine is not None else "one request at a time"
