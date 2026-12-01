@@ -190,6 +190,10 @@ class ShardHandles:
     @classmethod
     def open(cls, model_dir: str, source: str = "safe_open") -> ShardHandles:
         idx_path = os.path.join(model_dir, "model.safetensors.index.json")
+        if not os.path.exists(idx_path):              # a single model.safetensors (small checkpoints): no index
+            h = cls.open_partial(model_dir)
+            h.source = source
+            return h
         with open(idx_path) as f:
             weight_map = json.load(f)["weight_map"]
         return cls(model_dir, weight_map, source=source)

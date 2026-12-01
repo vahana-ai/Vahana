@@ -1,0 +1,109 @@
+{
+ "runs": [
+  {
+   "device": "cuda",
+   "update": true,
+   "summary": "2 passed in 45.31s",
+   "runs": [
+    {
+     "status": "recorded",
+     "temp": 0.0,
+     "s": 37.1,
+     "tokens": 64
+    },
+    {
+     "status": "recorded",
+     "temp": 0.8,
+     "s": 8.06,
+     "tokens": 64
+    }
+   ],
+   "passed": true
+  },
+  {
+   "device": "cpu",
+   "update": false,
+   "summary": "2 passed in 26.88s",
+   "runs": [
+    {
+     "status": "verified",
+     "temp": 0.0,
+     "s": 20.53,
+     "tokens": 64
+    },
+    {
+     "status": "verified",
+     "temp": 0.8,
+     "s": 6.28,
+     "tokens": 64
+    }
+   ],
+   "passed": true
+  },
+  {
+   "device": "cpu",
+   "update": true,
+   "summary": "2 passed in 51.15s",
+   "runs": [
+    {
+     "status": "recorded",
+     "temp": 0.0,
+     "s": 32.0,
+     "tokens": 64
+    },
+    {
+     "status": "recorded",
+     "temp": 0.8,
+     "s": 19.02,
+     "tokens": 64
+    }
+   ],
+   "passed": true
+  },
+  {
+   "device": "cuda",
+   "update": false,
+   "summary": "2 passed in 29.63s",
+   "runs": [
+    {
+     "status": "verified",
+     "temp": 0.0,
+     "s": 22.33,
+     "tokens": 64
+    },
+    {
+     "status": "verified",
+     "temp": 0.8,
+     "s": 7.24,
+     "tokens": 64
+    }
+   ],
+   "passed": true
+  },
+  {
+   "device": "cpu",
+   "update": false,
+   "summary": "2 passed in 27.23s",
+   "runs": [
+    {
+     "status": "verified",
+     "temp": 0.0,
+     "s": 19.37,
+     "tokens": 64
+    },
+    {
+     "status": "verified",
+     "temp": 0.8,
+     "s": 7.79,
+     "tokens": 64
+    }
+   ],
+   "passed": true
+  }
+ ],
+ "b1": true,
+ "b4_ratio": {
+  "0.0": 0.6053125,
+  "0.8": 0.4095688748685594
+ }
+}

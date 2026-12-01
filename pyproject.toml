@@ -40,6 +40,9 @@ Changelog = "https://github.com/vahana-ai/Vahana/blob/main/CHANGELOG.md"
 [project.scripts]
 vahana = "vahana.cli:main"
 
+[project.entry-points.pytest11]
+vahana = "vahana.pytest_plugin"     # snapshot tests: the vahana_snapshot fixture
+
 [project.optional-dependencies]
 gpu = [                        # NVIDIA GPUs: Triton on Linux, triton-windows on Windows
   "triton>=3.0; platform_system == 'Linux'",

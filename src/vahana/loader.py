@@ -276,7 +276,9 @@ def load(model_dir: str, gpu_budget_gb: float | None = None, device: str = "cuda
         import json
         import os
         if not q4root:
-            idx = open(os.path.join(model_dir, "model.safetensors.index.json"), "rb").read()
+            ip = os.path.join(model_dir, "model.safetensors.index.json")
+            idx = open(ip, "rb").read() if os.path.exists(ip) else json.dumps(
+                {"weight_map": dict(h.weight_map)}, sort_keys=True).encode()     # single-file checkpoint
             # v1.4: the key covers this checkpoint's location and its shards' sizes and times, not only the index:
             # a fine-tune quantized like its base model has the same index.json and must not reuse its experts
             hs = hashlib.sha256(idx)

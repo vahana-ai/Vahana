@@ -99,6 +99,14 @@ A receipt shows that these weights compute this output for this prompt and these
 
 The format is an open spec, [`vahana-receipt/1`](https://github.com/vahana-ai/Vahana/blob/main/docs/receipt-spec.md), with a JSON Schema, frozen test vectors and a standalone checker that uses only the Python standard library (`vahana check answer.json`, or copy [`receipt_check.py`](https://github.com/vahana-ai/Vahana/blob/main/src/vahana/receipt_check.py) into any project). Any engine that produces the same logits can issue and check these receipts.
 
+**Snapshot tests for LLM apps.** With Vahana installed, pytest gets a `vahana_snapshot` fixture: record a model's answer once, check it bit for bit forever, on a free CPU CI runner, with a failure that names the first token that changed:
+
+```python
+def test_summary(vahana_snapshot):
+    out = vahana_snapshot("Summarize: ...", model="models/OLMoE-1B-7B-0924", max_tokens=32)
+    assert "printing press" in out.text
+```
+
 **Exact logprobs for RL and evaluation.** `vahana serve` returns OpenAI-compatible `logprobs` (and `top_logprobs`) that are the same binary64 numbers on every CPU and GPU, accepts prompts as token ids, returns token ids, and scores a finished rollout (`echo` with `max_tokens: 0`) with exactly the logprobs it had at generation time, including on models with linear-attention layers. See [docs/logprobs.md](https://github.com/vahana-ai/Vahana/blob/main/docs/logprobs.md).
 
 ## Results

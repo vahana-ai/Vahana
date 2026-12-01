@@ -1,0 +1,97 @@
+{
+ "prompt": "Vahana answers the same on every machine.",
+ "text": "174 390 47 358 34 100 264 405",
+ "receipt": {
+  "format": "vahana-receipt/1",
+  "model": {
+   "type": "olmoe",
+   "fingerprint": null
+  },
+  "prompt_ids": [
+   87,
+   98,
+   105,
+   98,
+   111,
+   98,
+   33,
+   98,
+   111,
+   116,
+   120,
+   102,
+   115,
+   116,
+   33,
+   117,
+   105,
+   102,
+   33,
+   116,
+   98,
+   110,
+   102,
+   33,
+   112,
+   111,
+   33,
+   102,
+   119,
+   102,
+   115,
+   122,
+   33,
+   110,
+   98,
+   100,
+   105,
+   106,
+   111,
+   102,
+   47
+  ],
+  "decoding": {
+   "max_new_tokens": 8,
+   "eos_token_id": null,
+   "sampler": "vahana-exact-sampler/1",
+   "temperature": 0.7,
+   "top_p": 0.9,
+   "seed": 11,
+   "stop": "length"
+  },
+  "output_ids": [
+   174,
+   390,
+   47,
+   358,
+   34,
+   100,
+   264,
+   405
+  ],
+  "logits": {
+   "dtype": "float32",
+   "rows": 8,
+   "chain": "de3ec86f088b661e7778c191ce4d04b5b04b51b65112824907e7d56bd3359cd1",
+   "steps": [
+    "2741144f5a9908a3",
+    "fd01d76ecf5a0d06",
+    "ad425c019a2838c0",
+    "46b15d8b991d6131",
+    "30bb8e13393e6605",
+    "ac09f811cd4140c5",
+    "3c76c2235c5d7847",
+    "55b6e1ab92027897"
+   ]
+  },
+  "produced_on": {
+   "vahana": "1.4.2",
+   "transformers": "5.13.1",
+   "torch": "2.10.0+cpu",
+   "device": "cpu",
+   "platform": "win32",
+   "machine": "AMD64"
+  },
+  "receipt_id": "5fb14f376eed42d9742488e8b5a243b08898c4556ed79eb6ec06f4bad55f90bc"
+ }
+}
