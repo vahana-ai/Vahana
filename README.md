@@ -25,7 +25,7 @@ Other engines change a request's output when the batch around it changes. In Vah
 > Every claim here comes from a pre-registered experiment in [`experiments/`](https://github.com/vahana-ai/Vahana/tree/main/experiments), including the bars it missed.
 > See the [changelog](https://github.com/vahana-ai/Vahana/blob/main/CHANGELOG.md).
 
-![Generate an answer with Qwen3-30B on a 4 GB laptop GPU, then verify it bit for bit on the same laptop's CPU (real output of Vahana 1.4.0, waits sped up)](docs/demo.gif)
+![Generate an answer with Qwen3-30B on a 4 GB laptop GPU, then verify it bit for bit on the same laptop's CPU (real output of Vahana 1.4.0, waits sped up)](https://raw.githubusercontent.com/vahana-ai/Vahana/main/docs/demo.gif)
 
 ## First five minutes
 **One minute, no model download:** install, then check that this machine gives the reference bits on 18 tiny MoE models.
