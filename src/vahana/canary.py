@@ -42,8 +42,13 @@ def _flip_bit(t, index: int = 0, bit: int = 0) -> None:
     """In place: flip one bit of one element (bf16/fp16 via int16, fp32 via int32). bit 0 is the lowest mantissa bit;
     for bf16, bits 0-6 are mantissa, 7-14 exponent, 15 sign."""
     import torch
-    flat = t.reshape(-1)
+    if not t.is_contiguous():                 # reshape would copy and the flip would be lost
+        raise ValueError("cannot inject into a non-contiguous tensor")
+    flat = t.view(-1)
     k = index % flat.numel()
+    width = 16 if flat.dtype in (torch.bfloat16, torch.float16) else 32 if flat.dtype == torch.float32 else None
+    if width is not None and not 0 <= bit < width:
+        raise ValueError(f"bit {bit} is outside {flat.dtype} (0-{width - 1})")
     if flat.dtype in (torch.bfloat16, torch.float16):
         v = flat[k:k + 1].view(torch.int16)
         v.bitwise_xor_(torch.tensor(1 << bit, dtype=torch.int32).to(torch.int16))
@@ -204,6 +209,13 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.receipt and not a.model:
         ap.error("--receipt needs --model")
+    if not 0 <= a.bit <= 31:
+        ap.error("--bit must be 0-31 (bf16 values: 0-15)")
+    if a.families:
+        from . import selftest
+        bad = [f for f in a.families.split(",") if f not in selftest.FAMILIES]
+        if bad:
+            ap.error(f"unknown families {bad}")
     devs = devices(a.device)
     fams = a.families.split(",") if a.families else None
     models: dict = {}                                   # receipt models stay loaded between --every passes

@@ -2,6 +2,12 @@
 
 Each version's evidence is in `experiments/` (pre-registered bars, run logs, raw results). Missed bars are recorded there too.
 
+## Unreleased
+- **Canary:** `--bit` outside the value's width (e.g. 16 for bf16) and injection into a non-contiguous output now raise instead of silently flipping nothing (which read as a masked fault); unknown `--families` names are an argument error.
+- **Server:** the one-request-at-a-time path sends inputs to the model's own device when it was not loaded by Vahana.
+- **Batching guard:** per-row cache state held in a dict under an unknown name now raises, as tensors already did.
+- **Receipts:** an answer cut short by a stop string (`"stop": "client"`, from 1.4.1 servers) needs `vahana verify` 1.4.1 or newer; 1.4.0 reports its `stops` check as failed.
+
 ## 1.4.1 (2026-12-02)
 - **Receipts from the server (D1).** `vahana serve` returns a verifiable receipt when a request adds `"receipt": true` (both `/v1/completions` and `/v1/chat/completions`; in the last chunk when streaming). Receipts from a continuous batch are identical to the same request run alone, and `vahana verify` checks them on any machine. Requests without it record nothing. Receipts now record why generation stopped (`eos`, `length`, or `client` for a stop string), so an answer cut short by a stop string still verifies. ([experiments/d1_serve_receipts](https://github.com/vahana-ai/Vahana/blob/main/experiments/d1_serve_receipts/README.md))
 - **`vahana canary` (D7): a hardware check across vendors.** Every CPU and GPU on the machine runs a small battery (6 tiny MoE families covering dense, MLA, linear and sink attention, plus the exact sampler) that must reproduce one shared reference; with several devices they must also agree with each other. PASS/FAIL per device and check, a JSON report, exit code 1 on failure, `--every N` to repeat, and `--receipt` to also verify real receipts. `--inject expert|attention|logits --bit N` flips one bit to demonstrate detection: in a sweep, every flip that changed the output was caught (108/108 from bit 4 up); flips in the lowest mantissa bits of intermediate values were sometimes absorbed by rounding and left the output bit-identical (6 of 144). The laptop's CPU and RTX 3050 Ti agree on every hash. ([experiments/d7_canary](https://github.com/vahana-ai/Vahana/blob/main/experiments/d7_canary/README.md))

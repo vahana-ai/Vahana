@@ -3,6 +3,7 @@ the report names the family; B4 the JSON report and exit code."""
 import json
 
 import pytest
+import torch
 
 from vahana import canary
 
@@ -54,3 +55,24 @@ def test_injection_must_fire():
     with pytest.raises(KeyError):
         canary._site_module(torch.nn.Sequential(), "expert")
     assert canary._site_module(model, "expert") is not None
+
+
+def test_bit_outside_dtype_is_rejected():                                  # review: no silent no-op flips
+    t = torch.ones(4, dtype=torch.bfloat16)
+    with pytest.raises(ValueError):
+        canary._flip_bit(t, bit=16)
+    canary._flip_bit(t, index=1, bit=15)
+    assert t[1].item() == -1.0
+
+
+def test_non_contiguous_injection_is_rejected():
+    t = torch.ones(4, 6, dtype=torch.bfloat16).t()
+    with pytest.raises(ValueError):
+        canary._flip_bit(t, bit=3)
+
+
+def test_unknown_family_and_bit_are_argument_errors():
+    with pytest.raises(SystemExit):
+        canary.main(["--device", "cpu", "--families", "olmo"])
+    with pytest.raises(SystemExit):
+        canary.main(["--device", "cpu", "--inject", "logits", "--bit", "40"])

@@ -373,7 +373,8 @@ def _fields(cache):
     """Every per-row tensor of a dynamic (hybrid) cache: (holder, name or index, is_kv)."""
     out = []
     for L in cache.layers:
-        extra = [k for k, v in vars(L).items() if isinstance(v, torch.Tensor) and k not in _KV + _STATE]
+        extra = [k for k, v in vars(L).items() if k not in _KV + _STATE and (isinstance(v, torch.Tensor) or (
+            isinstance(v, dict) and any(isinstance(x, torch.Tensor) for x in v.values())))]
         if extra:
             raise ValueError(f"unknown per-row cache state {extra} in {type(L).__name__}")
         for k in _KV + _STATE:

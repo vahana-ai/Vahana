@@ -154,7 +154,8 @@ def _run(st: _State, text: str, req: dict, emit=None):
             rec = _receipt(st, ids, list(r.ids), torch.stack(r.logits), max_tokens, sampler)
     else:
         with st.lock:
-            g = decode.generate(st.model, ids.to(getattr(st.model, "_vahana_device", "cpu")),
+            dev = getattr(st.model, "_vahana_device", None) or next(st.model.parameters()).device
+            g = decode.generate(st.model, ids.to(dev),
                                 max_new_tokens=max_tokens, sampler=sampler, on_token=on_token, return_logits=want)
         if want:
             lg = g["logits"]
