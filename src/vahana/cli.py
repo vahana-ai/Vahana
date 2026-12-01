@@ -204,6 +204,10 @@ def main(argv=None):
                                 "is bit-identical to running it alone")
             s.add_argument("--max-len", type=int, default=4096, help="KV columns shared by the slots (prompt + "
                                                                      "max_tokens must fit)")
+            s.add_argument("--prefix-cache", nargs="?", const="", default=None, metavar="DIR",
+                           help="reuse stored attention state of prompts that start like earlier ones (system prompts, "
+                                "chat history; default ~/.cache/vahana/prefix): only the new part is prefilled, same "
+                                "bits")
     args = p.parse_args(argv)
     if args.cmd == "verify":
         return _verify(args)
@@ -240,8 +244,15 @@ def main(argv=None):
         return 0
     from .server import serve
     serve(model, tok, host=args.host, port=args.port, name=args.name or os.path.basename(args.model.rstrip("/")),
-          slots=args.slots, max_len=args.max_len, model_dir=args.model)
+          slots=args.slots, max_len=args.max_len, model_dir=args.model, prefix_cache=_serve_prefix(args))
     return 0
+
+
+def _serve_prefix(args):
+    if getattr(args, "prefix_cache", None) is None:
+        return None
+    from . import prefix as _prefix
+    return _prefix.PrefixCache(args.prefix_cache or None, model_key=_prefix.model_key(args.model))
 
 
 if __name__ == "__main__":

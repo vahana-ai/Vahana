@@ -90,6 +90,14 @@ class PrefixCache:
         self.last["hit_tokens"] = 0
         return 0, None
 
+    def stored(self, ids) -> bool:
+        """True when the longest block-aligned prefix store() would write for ids is already stored."""
+        k = (len(ids) - 1) // self.block * self.block
+        if k <= 0:
+            return True
+        e = self.ix["prefixes"].get(self._h(ids, k))
+        return e is not None and os.path.exists(os.path.join(self.path, e["file"]))
+
     def store(self, ids, layers) -> int:
         """Save the keys/values of the longest block-aligned prefix of ids (shorter than ids) from `layers` (static
         cache layers holding at least that many positions), unless already stored. Returns tokens stored."""
@@ -103,9 +111,10 @@ class PrefixCache:
         if top in self.ix["prefixes"] and os.path.exists(os.path.join(self.path, self.ix["prefixes"][top]["file"])):
             return 0
         kv = {}
-        for i, L in enumerate(layers):
-            kv[f"{i}.k"] = L.keys[:, :, :k].to("cpu").contiguous()
-            kv[f"{i}.v"] = L.values[:, :, :k].to("cpu").contiguous()
+        for i, L in enumerate(layers):                  # cache layers, or (keys, values) pairs (D2: the server)
+            lk, lv = L if isinstance(L, tuple) else (L.keys, L.values)
+            kv[f"{i}.k"] = lk[:, :, :k].to("cpu").contiguous()
+            kv[f"{i}.v"] = lv[:, :, :k].to("cpu").contiguous()
         name = top[:32] + ".safetensors"
         save_file(kv, os.path.join(self.path, name))
         size = os.path.getsize(os.path.join(self.path, name))

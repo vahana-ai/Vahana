@@ -99,6 +99,8 @@ A receipt shows that these weights compute this output for this prompt and these
 
 The format is an open spec, [`vahana-receipt/1`](https://github.com/vahana-ai/Vahana/blob/main/docs/receipt-spec.md), with a JSON Schema, frozen test vectors and a standalone checker that uses only the Python standard library (`vahana check answer.json`, or copy [`receipt_check.py`](https://github.com/vahana-ai/Vahana/blob/main/src/vahana/receipt_check.py) into any project). Any engine that produces the same logits can issue and check these receipts.
 
+**Exact logprobs for RL and evaluation.** `vahana serve` returns OpenAI-compatible `logprobs` (and `top_logprobs`) that are the same binary64 numbers on every CPU and GPU, accepts prompts as token ids, returns token ids, and scores a finished rollout (`echo` with `max_tokens: 0`) with exactly the logprobs it had at generation time, including on models with linear-attention layers. See [docs/logprobs.md](https://github.com/vahana-ai/Vahana/blob/main/docs/logprobs.md).
+
 ## Results
 Full tables, the machines used, and the misses are in **[docs/benchmarks.md](https://github.com/vahana-ai/Vahana/blob/main/docs/benchmarks.md)**. Highlights (H100 NVL server, and a laptop with an RTX 3050 Ti 4 GB and 15 GB of RAM):
 

@@ -42,6 +42,7 @@ class Request:
         self.done = threading.Event()
         self.finish = None
         self.error = None
+        self.prefix = None              # D2: (k, {name: tensor}) a cached prompt prefix found before submitting
 
     def _emit(self, t: int, logit: torch.Tensor | None) -> bool:
         """Record one token; True when the request is finished."""
@@ -77,6 +78,8 @@ class Engine:
             if any(p.is_cuda for p in model.parameters()) else torch.device("cpu")
         self.graph = graph and self.dev.type == "cuda"
         self.S, self.C = int(slots), int(max_len)
+        if self.dev.type == "cuda":
+            self.S = self._fit_slots(self.S, self.C)
         self.buckets = sorted({min(self.S, 1 << i) for i in range(0, self.S.bit_length() + 1)})
         self.V = model.config.get_text_config().vocab_size
         self.waiting: collections.deque[Request] = collections.deque()
@@ -85,6 +88,7 @@ class Engine:
         self.c = 0                                # next write column
         self._ids = itertools.count()
         self.big_k = self.big_v = None            # per layer [S, Hkv, C, D]
+        self.prefix_store = None                  # D2: callable(prompt, [(k, v) per layer]) after each prefill
         self.cl = None                            # per layer cumulative_length (shared by every bucket's layer i)
         self.am = torch.zeros(self.S, self.C, dtype=torch.long, device=self.dev)
         self.tok = torch.zeros(self.S, 1, dtype=torch.long, device=self.dev)
@@ -98,10 +102,13 @@ class Engine:
 
     # ---- public ----
     def submit(self, ids, max_new_tokens: int = 64, eos_token_id=None, sampler=None, on_token=None,
-               record_logits: bool = False) -> Request:
+               record_logits: bool = False, prefix=None) -> Request:
+        """prefix (D2): (k, kv) from prefix.PrefixCache.lookup for these ids: only ids[k:] are prefilled."""
         eos = eos_token_id if isinstance(eos_token_id, (list, tuple, set)) else (
             () if eos_token_id is None else (eos_token_id,))
         r = Request(next(self._ids), ids, max_new_tokens, eos, sampler, on_token, record_logits)
+        if prefix is not None and prefix[0] and getattr(self, "prefix_ok", True):
+            r.prefix = prefix
         if len(r.prompt) == 0 or len(r.prompt) + r.max_new > self.C:
             r.error = f"prompt ({len(r.prompt)}) + max_new_tokens ({r.max_new}) must be in [1, {self.C}]"
             r.finish = "error"
@@ -155,13 +162,45 @@ class Engine:
             self._leave(r)
 
     # ---- internals ----
+    def _fit_slots(self, S: int, C: int) -> int:
+        """The shared KV cache is S x C columns per layer. On a GPU, use as many slots as fit in 80% of the free
+        memory (less 256 MB for activations), so a small GPU serves fewer requests at once instead of failing on its
+        first request. One slot that does not fit is an error naming --max-len."""
+        pc = _static_cache(self.model, 1)
+        with torch.no_grad():                           # one token: the cache layers learn their real shapes
+            self.model(torch.zeros(1, 1, dtype=torch.long, device=self.dev), past_key_values=pc,
+                       cache_position=torch.zeros(1, dtype=torch.long, device=self.dev), use_cache=True,
+                       logits_to_keep=1)
+        per = C * sum((L.keys[0].numel() + L.values[0].numel()) * L.keys.element_size() for L in pc.layers)
+        del pc
+        torch.cuda.empty_cache()
+        free, _ = torch.cuda.mem_get_info(self.dev)
+        budget = 0.8 * free - (256 << 20)
+        fit = int(budget // per) if per else S
+        if fit < 1:
+            raise RuntimeError(f"max_len {C} needs {per / 2**30:.2f} GB of GPU memory per request slot and "
+                               f"{free / 2**30:.2f} GB is free: lower --max-len")
+        if fit < S:
+            print(f"vahana: {S} slots x {C} tokens need {S * per / 2**30:.1f} GB of KV cache; "
+                  f"{free / 2**30:.1f} GB is free, so serving {fit} requests at once (lower --max-len for more)",
+                  flush=True)
+            return fit
+        return S
+
     def _init_cache(self, pc):
-        self.big_k, self.big_v, self.cl = [], [], []
-        for L in pc.layers:
-            k, v = L.keys, L.values
-            self.big_k.append(torch.zeros((self.S, k.shape[1], self.C, k.shape[3]), dtype=k.dtype, device=k.device))
-            self.big_v.append(torch.zeros((self.S, v.shape[1], self.C, v.shape[3]), dtype=v.dtype, device=v.device))
-            self.cl.append(torch.zeros(1, dtype=torch.long, device=k.device))
+        big_k, big_v, cl = [], [], []
+        try:                                            # all or nothing: a failure leaves no half-built cache
+            for L in pc.layers:
+                k, v = L.keys, L.values
+                big_k.append(torch.zeros((self.S, k.shape[1], self.C, k.shape[3]), dtype=k.dtype, device=k.device))
+                big_v.append(torch.zeros((self.S, v.shape[1], self.C, v.shape[3]), dtype=v.dtype, device=v.device))
+                cl.append(torch.zeros(1, dtype=torch.long, device=k.device))
+        except BaseException:
+            del big_k, big_v
+            if self.dev.type == "cuda":
+                torch.cuda.empty_cache()
+            raise
+        self.big_k, self.big_v, self.cl = big_k, big_v, cl
 
     def _bucket_cache(self, b):
         from transformers.cache_utils import StaticLayer
@@ -228,6 +267,30 @@ class Engine:
             new = [self.waiting.popleft() for _ in range(k)]
         if not new:
             return
+        miss = [r for r in new if r.prefix is None]
+        if miss:
+            self._place(miss, *self._prefill(miss))
+        for r in new:                                   # D2: a cached prefix: prefill only the new tokens, alone
+            if r.prefix is not None:
+                self._place([r], *self._prefill_hit(r))
+
+    def _prefill_hit(self, r):
+        from . import prefix as _prefix
+        k0, kv = r.prefix
+        r.prefix = None                                 # the loaded tensors are not needed after this
+        L = len(r.prompt)
+        pc = _static_cache(self.model, L)
+        _prefix.fill(pc.layers, kv, k0, self.dev)
+        ids = torch.tensor([r.prompt[k0:]], dtype=torch.long, device=self.dev)
+        am = torch.ones(1, L, dtype=torch.long, device=self.dev)
+        out = self.model(ids, attention_mask=am, position_ids=torch.arange(k0, L, device=self.dev).view(1, -1),
+                         past_key_values=pc, cache_position=torch.arange(k0, L, device=self.dev), use_cache=True,
+                         logits_to_keep=1)
+        self.stats["prefills"] += 1
+        self.stats["prefix_hit_tokens"] = self.stats.get("prefix_hit_tokens", 0) + k0
+        return pc, L, out.logits[:, -1].float()
+
+    def _prefill(self, new):
         T = max(len(r.prompt) for r in new)
         ids = torch.zeros(len(new), T, dtype=torch.long)
         amp = torch.zeros(len(new), T, dtype=torch.long)
@@ -239,9 +302,17 @@ class Engine:
         pc = _static_cache(self.model, T)
         out = self.model(ids, attention_mask=amp, position_ids=pos0, past_key_values=pc,
                          cache_position=torch.arange(T, device=self.dev), use_cache=True, logits_to_keep=1)
-        logit = out.logits[:, -1].float()
-        first = logit.argmax(-1).tolist()
         self.stats["prefills"] += 1
+        return pc, T, out.logits[:, -1].float()
+
+    def _place(self, new, pc, T, logit):
+        """Emit each new request's first token and copy its keys/values into a batch row (rows j of pc, left-padded
+        to T)."""
+        first = logit.argmax(-1).tolist()
+        if self.prefix_store is not None:               # D2: hand each prompt's keys/values to the store thread
+            for j, r in enumerate(new):
+                self.prefix_store(r.prompt, [(x.keys[j:j + 1, :, T - len(r.prompt):T],
+                                              x.values[j:j + 1, :, T - len(r.prompt):T]) for x in pc.layers])
         if self.big_k is None:
             self._init_cache(pc)
         keep = []
@@ -268,7 +339,7 @@ class Engine:
             self._mask_row(row)
             self.tok[row, 0] = t
             self.pos[row, 0] = L
-        del pc, out
+        del pc
 
     def _step_fn(self, b, cache):
         am, tok, pos, lbuf, ones = self.am[:b], self.tok[:b], self.pos[:b], self.lbuf[:b], self.ones[:b]
