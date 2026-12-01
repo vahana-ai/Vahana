@@ -126,8 +126,11 @@ class _State:
         """(k, kv) for a prompt from the request thread (disk reads stay off the decode loop), or None."""
         if self.prefix is None:
             return None
+        t = time.perf_counter()
         with self.plock:
+            t1 = time.perf_counter()
             k, kv = self.prefix.lookup(ids)
+        _tlog(f"prefix lookup: waited {t1 - t:.3f}s for the lock, read {time.perf_counter() - t1:.3f}s, k={k}")
         return (k, kv) if k else None
 
     def exclusive(self, fn):
@@ -152,6 +155,9 @@ class _State:
             from .receipt import fingerprint
             self._fp = fingerprint(self.model_dir)
         return self._fp
+
+
+from .diag import tlog as _tlog  # noqa: E402
 
 
 class _nolock:
@@ -192,6 +198,7 @@ def _run(st: _State, text, req: dict, emit=None, info: dict | None = None):
     info = info if info is not None else {}
     info["prompt_ids"] = ids[0].tolist()
     info["token_ids"], info["logits"] = [], None
+    _tlog(f"request: {ids.shape[1]} prompt tokens, max_tokens {max_tokens}")
     if max_tokens <= 0:                              # D8: scoring only (echo), nothing generated
         return "", "length", ids.shape[1], 0, None
     stops = req.get("stop") or []
@@ -239,6 +246,7 @@ def _run(st: _State, text, req: dict, emit=None, info: dict | None = None):
                 user_emit(d)
         if r.error:
             raise RuntimeError(r.error)
+        _tlog("request done")
         emit = user_emit
         info["token_ids"] = list(r.ids)
         if need and r.logits:

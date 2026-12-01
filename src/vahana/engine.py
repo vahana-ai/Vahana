@@ -275,7 +275,10 @@ class Engine:
                 self._place([r], *self._prefill_hit(r))
 
     def _prefill_hit(self, r):
+        import time as _t
         from . import prefix as _prefix
+        from .diag import tlog as _tlog
+        t0 = _t.perf_counter()
         k0, kv = r.prefix
         r.prefix = None                                 # the loaded tensors are not needed after this
         L = len(r.prompt)
@@ -288,7 +291,10 @@ class Engine:
                          logits_to_keep=1)
         self.stats["prefills"] += 1
         self.stats["prefix_hit_tokens"] = self.stats.get("prefix_hit_tokens", 0) + k0
-        return pc, L, out.logits[:, -1].float()
+        lg = out.logits[:, -1].float()
+        _sync(self.dev)
+        _tlog(f"engine prefix-hit prefill of {L - k0} tokens on {k0}: {_t.perf_counter() - t0:.3f}s")
+        return pc, L, lg
 
     def _prefill(self, new):
         T = max(len(r.prompt) for r in new)

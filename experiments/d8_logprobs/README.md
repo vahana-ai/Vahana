@@ -34,3 +34,13 @@ reproduces exactly, and a scoring call whose numbers equal the generation-time n
 | B2 | **Met.** On the laptop CPU and the RTX 3050 Ti, all six canary families give identical logprobs and top-5 lists for greedy and sampled generations, and scoring equals generation on both devices (cpu_gpu.json) |
 | B3 | **Met.** Max abs error 2.0e-13 against fp64 `torch.log_softmax` over 1,000 rows (vocab 2 to 151,936, logit scales 0.01 to 100); `tlog` within 2.1e-16 relative of libm `log` from e^-700 to e^700 |
 | B4 | **Met.** The official `openai` client (2.36) parses completions and chat responses with logprobs and top_logprobs, streaming and not; token ids sent back as the prompt give the same tokens and logprobs |
+| B5 | **Met, narrowly.** OLMoE-1B-7B served on the laptop GPU (3 slots, sized to its free memory), 128-token greedy answers, 6 alternating pairs, end-to-end tokens per second including the logprob computation: median 9.70 tok/s plain, 9.26 tok/s with `logprobs: 5`, a cost of 4.5% (bar ≤ 5%). The two ranges overlap (8.18–9.72 vs 9.55–10.05). The cost is the host-side log-softmax over the 50,304-token vocabulary for each token, about 6 ms (overhead.json) |
+
+**Found on the way (fixed):** `vahana serve` with its defaults (16 slots × 4,096 tokens) needed 8 GB of KV cache for
+OLMoE; on the 4 GB laptop GPU the first request ran out of memory partway through allocating it, and the half-built
+cache then failed every later request with an IndexError. The engine now sizes its slots to the free GPU memory at
+startup (3 here, with a message saying so) and allocates the shared cache all or nothing.
+
+**What this supports saying:** Vahana's logprobs are the same binary64 numbers on a laptop CPU and GPU, and scoring a
+finished rollout returns exactly the numbers it had when it was generated, on attention and linear-attention models;
+asking for them costs about 5% of serving speed on a laptop.

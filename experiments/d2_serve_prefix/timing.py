@@ -86,13 +86,21 @@ def ttft(model):
         s.post({"prompt": prefix + ids(rng, 40), "max_tokens": 1})          # stores the prefix
         time.sleep(5)                                                       # let the store thread write it
         hit, miss = [], []
-        for i in range(5):
-            dt, _ = s.post({"prompt": ids(rng, 2048) + ids(rng, 40), "max_tokens": 1})
-            miss.append(dt)
-            time.sleep(3)
-            dt, _ = s.post({"prompt": prefix + ids(rng, 40), "max_tokens": 1})
-            hit.append(dt)
-            print(f"miss {miss[-1]:.2f}s  hit {hit[-1]:.2f}s", flush=True)
+        if os.environ.get("ORDER") == "blocked":          # an agent session: follow-ups back to back, then misses
+            for i in range(5):
+                hit.append(s.post({"prompt": prefix + ids(rng, 40), "max_tokens": 1})[0])
+                print(f"hit {hit[-1]:.2f}s", flush=True)
+            for i in range(5):
+                miss.append(s.post({"prompt": ids(rng, 2048) + ids(rng, 40), "max_tokens": 1})[0])
+                print(f"miss {miss[-1]:.2f}s", flush=True)
+        else:                                             # alternating: each miss pages out what the next hit needs
+            for i in range(5):
+                dt, _ = s.post({"prompt": ids(rng, 2048) + ids(rng, 40), "max_tokens": 1})
+                miss.append(dt)
+                time.sleep(3)
+                dt, _ = s.post({"prompt": prefix + ids(rng, 40), "max_tokens": 1})
+                hit.append(dt)
+                print(f"miss {miss[-1]:.2f}s  hit {hit[-1]:.2f}s", flush=True)
         res = {"hit_s": hit, "miss_s": miss, "median_hit": statistics.median(hit),
                "median_miss": statistics.median(miss)}
     finally:
@@ -131,4 +139,5 @@ if __name__ == "__main__":
     mode, model = sys.argv[1], sys.argv[2]
     out = ttft(model) if mode == "ttft" else stall(model)
     out["model"] = os.path.basename(model.rstrip("/\\"))
-    json.dump(out, open(os.path.join(HERE, f"{mode}.json"), "w"), indent=1)
+    tag = mode + ("_blocked" if mode == "ttft" and os.environ.get("ORDER") == "blocked" else "")
+    json.dump(out, open(os.path.join(HERE, f"{tag}.json"), "w"), indent=1)
