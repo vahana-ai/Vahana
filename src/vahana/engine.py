@@ -377,8 +377,13 @@ def _fields(cache):
         if extra:
             raise ValueError(f"unknown per-row cache state {extra} in {type(L).__name__}")
         for k in _KV + _STATE:
-            if isinstance(getattr(L, k, None), torch.Tensor):
+            v = getattr(L, k, None)
+            if isinstance(v, torch.Tensor):
                 out.append((L, k, k in _KV))
+            elif isinstance(v, dict) and k in _STATE:      # transformers <= 5.20: one state per sub-layer, keyed by index
+                for i in sorted(v):
+                    if isinstance(v[i], torch.Tensor):
+                        out.append((v, i, False))
     lc = getattr(cache, "linear_cache", None)          # MiniMaxCache keeps its linear-attention state here
     if isinstance(lc, list):
         for i, v in enumerate(lc):
@@ -388,11 +393,11 @@ def _fields(cache):
 
 
 def _get(h, k):
-    return h[k] if isinstance(h, list) else getattr(h, k)
+    return h[k] if isinstance(h, (list, dict)) else getattr(h, k)
 
 
 def _set(h, k, v):
-    if isinstance(h, list):
+    if isinstance(h, (list, dict)):
         h[k] = v
     else:
         setattr(h, k, v)

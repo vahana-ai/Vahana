@@ -17,7 +17,8 @@ def test_clean_run_passes(tmp_path):                                       # B1,
     rep = json.loads(out.read_text())
     assert rep["ok"] and rep["devices"]["cpu"]["ok"] and rep["inject"] is None
     checks = rep["devices"]["cpu"]["checks"]
-    assert set(checks) == {f"model:{f}" for f in canary.DEFAULT_FAMILIES} | {"sampler"}
+    assert set(checks) == {f"model:{f}" for f in canary.DEFAULT_FAMILIES}
+    assert rep["sampler"]["ok"] and rep["sampler"]["hash"] == canary.SAMPLER_REF
     assert all(c["ok"] and c["hash"] == c["want"] for c in checks.values())
     assert {"name", "platform", "machine", "torch", "transformers", "vahana"} <= set(rep["host"])
 
@@ -27,7 +28,7 @@ def test_logit_flip_caught(fam):                                           # B2:
     rep = canary.run(["cpu"], [fam], inject_site="logits", log=lambda *_: None)
     assert not rep["ok"]
     assert not rep["devices"]["cpu"]["checks"][f"model:{fam}"]["ok"]
-    assert rep["devices"]["cpu"]["checks"]["sampler"]["ok"]                 # the report names what failed, only that
+    assert rep["sampler"]["ok"]                                             # the report names what failed, only that
 
 
 @pytest.mark.parametrize("site", canary.SITES)

@@ -7,7 +7,8 @@ runs a small battery on every device and reports PASS/FAIL:
 - models:    tiny MoE models of the selftest families (numpy-seeded weights, identical everywhere) covering dense
              attention, MLA, linear attention and sink attention; each must reproduce its reference hash for the
              installed transformers version.
-- sampler:   the exact sampler over fixed logits must reproduce a fixed token stream (pure fp64 IEEE arithmetic).
+- sampler:   the exact sampler over fixed logits must reproduce a fixed token stream (pure fp64 IEEE arithmetic on
+             the host CPU, so it runs once per pass, not per device).
 - receipts:  optional real receipts (--receipt FILE --model DIR) must verify on each device.
 - agreement: with more than one device, all devices must give the same hashes (needs no reference at all).
 
@@ -117,11 +118,17 @@ def sampler_check() -> str:
     return hashlib.sha256(np.array(toks, dtype="<i8").tobytes()).hexdigest()[:24]
 
 
-def receipt_check(path: str, model_dir: str, device: str) -> dict:
+def receipt_check(path: str, model_dir: str, device: str, models: dict | None = None) -> dict:
+    """Verify one receipt on one device. `models` caches loaded models across passes (--every)."""
     from . import loader
     from . import receipt as r
     rec = r.load(path)
-    model, _ = loader.load(model_dir, device=device, log=lambda *_: None)
+    key = (model_dir, str(device))
+    model = models.get(key) if models is not None else None
+    if model is None:
+        model, _ = loader.load(model_dir, device=device, log=lambda *_: None)
+        if models is not None:
+            models[key] = model
     v = r.verify(model, rec, model_dir)
     return {"ok": bool(v["ok"]), "first_bad_step": v["first_bad_step"], "steps": v["steps"], "mode": v["mode"]}
 
@@ -134,7 +141,8 @@ def devices(arg: str | None) -> list:
     return [d.strip() for d in arg.split(",")]
 
 
-def run(devs, families=None, receipts=(), model_dir=None, inject_site=None, log=print, bit: int = 0) -> dict:
+def run(devs, families=None, receipts=(), model_dir=None, inject_site=None, log=print, bit: int = 0,
+        models: dict | None = None) -> dict:
     """One canary pass. Returns the report dict; report['ok'] is the verdict."""
     import torch
     import transformers
@@ -148,6 +156,9 @@ def run(devs, families=None, receipts=(), model_dir=None, inject_site=None, log=
            "inject": {"site": inject_site, "bit": bit} if inject_site else None, "note": note, "devices": {}}
     from . import __version__
     rep["host"]["vahana"] = __version__
+    s = sampler_check()                                 # pure fp64 on the host CPU: once per pass, not per device
+    rep["sampler"] = {"ok": s == SAMPLER_REF, "hash": s, "want": SAMPLER_REF}
+    log(f"  host  sampler                  {'PASS' if s == SAMPLER_REF else 'FAIL'}  {s}")
     for d in devs:
         dev = torch.device(d)
         info = {"isa": hybrid.ext().isa()} if dev.type == "cpu" else {"gpu": torch.cuda.get_device_name()}
@@ -161,12 +172,9 @@ def run(devs, families=None, receipts=(), model_dir=None, inject_site=None, log=
             ok = gold.get(fam) == got
             checks[f"model:{fam}"] = {"ok": ok, "hash": got, "want": gold.get(fam), "s": round(time.time() - t, 2)}
             log(f"  {d:5s} model:{fam:18s} {'PASS' if ok else 'FAIL'}  {got}")
-        s = sampler_check()
-        checks["sampler"] = {"ok": s == SAMPLER_REF, "hash": s, "want": SAMPLER_REF}
-        log(f"  {d:5s} sampler                  {'PASS' if s == SAMPLER_REF else 'FAIL'}  {s}")
         for p in receipts:
             try:
-                v = receipt_check(p, model_dir, d)
+                v = receipt_check(p, model_dir, d, models)
             except Exception as e:  # noqa: BLE001
                 v = {"ok": False, "error": f"{type(e).__name__}: {str(e)[:160]}"}
             checks[f"receipt:{os.path.basename(p)}"] = v
@@ -177,7 +185,8 @@ def run(devs, families=None, receipts=(), model_dir=None, inject_site=None, log=
         keys = [k for k in rep["devices"][devs[0]]["checks"] if k.startswith("model:")]
         dis = [k for k in keys if len({rep["devices"][d]["checks"][k]["hash"] for d in devs}) != 1]
         rep["agreement"] = {"ok": not dis, "differ": dis}
-    rep["ok"] = all(v["ok"] for v in rep["devices"].values()) and rep.get("agreement", {"ok": True})["ok"]
+    rep["ok"] = (all(v["ok"] for v in rep["devices"].values()) and rep["sampler"]["ok"]
+                 and rep.get("agreement", {"ok": True})["ok"])
     return rep
 
 
@@ -197,11 +206,13 @@ def main(argv=None) -> int:
         ap.error("--receipt needs --model")
     devs = devices(a.device)
     fams = a.families.split(",") if a.families else None
+    models: dict = {}                                   # receipt models stay loaded between --every passes
     while True:
         t = time.time()
         print(f"vahana canary: devices {devs}" + (f", INJECTING one bit flip at {a.inject}" if a.inject else ""),
               flush=True)
-        rep = run(devs, fams, a.receipt, a.model, a.inject, log=lambda m: print(m, flush=True), bit=a.bit)
+        rep = run(devs, fams, a.receipt, a.model, a.inject, log=lambda m: print(m, flush=True), bit=a.bit,
+                  models=models)
         if rep.get("note"):
             print("  note:", rep["note"])
         if "agreement" in rep:

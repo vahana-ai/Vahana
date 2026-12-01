@@ -5,11 +5,12 @@ in AI infrastructure, and today's screening tools are each vendor's own (NVIDIA 
 OpenDCDiag). Vahana's arithmetic gives one golden answer for every CPU and GPU, so a mismatch anywhere means a faulty
 device, a wrong driver or library, or a host that isn't running what it claims. Canary turns that into a command.
 
-**What it runs, per device** (`vahana canary`, default: every device on the machine):
+**What it runs** (`vahana canary`, default: every device on the machine; models and receipts per device):
 - **models:** tiny MoE models from the selftest families (numpy-seeded weights, the same bits everywhere) covering
   dense attention, MLA (DeepSeek-V3), linear attention (Qwen3.5) and sink attention (gpt-oss); each must reproduce its
   reference hash for the installed transformers version.
-- **sampler:** the exact sampler over fixed logits must reproduce a fixed token stream.
+- **sampler (once per pass, on the host):** the exact sampler over fixed logits must reproduce a fixed token stream
+  (pure fp64 arithmetic on the CPU, so it is the same check for every device).
 - **receipts (optional):** real receipts passed with `--receipt FILE --model DIR` must verify on each device.
 - **agreement:** with more than one device, every device must give the same hashes as the others, which needs no
   reference and still catches a fault.

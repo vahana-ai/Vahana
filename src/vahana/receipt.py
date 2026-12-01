@@ -246,8 +246,12 @@ def verify(model, rec: dict, model_dir: str | None = None, mode: str = "auto", f
     checks["format"] = rec.get("format") == FORMAT
     checks["intact"] = rec.get("receipt_id") == _body_id(rec)
     if model_dir is not None or fp is not None:
-        mine = fp if fp is not None else fingerprint(model_dir, full=rec["model"]["fingerprint"].get("mode") == "full")
-        checks["weights"] = mine["sha256"] == rec["model"]["fingerprint"]["sha256"]
+        theirs = rec["model"].get("fingerprint")
+        if not isinstance(theirs, dict) or "sha256" not in theirs:
+            checks["weights"] = False            # the receipt names no weights, so they cannot be confirmed
+        else:
+            mine = fp if fp is not None else fingerprint(model_dir, full=theirs.get("mode") == "full")
+            checks["weights"] = mine["sha256"] == theirs["sha256"]
     checks["model_type"] = model.config.get_text_config().model_type == rec["model"]["type"]
     lg, ids, mode = recompute(model, rec, mode)
     digs = step_digests(lg)

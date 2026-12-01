@@ -117,3 +117,62 @@ def test_no_receipt_records_nothing():                                     # B5
     st.engine.submit = spy
     _, _, _, _, rec = _ask(st, 0, receipt_on=False)
     assert rec is None and seen and seen[0].record is False and seen[0].logits == []
+
+
+def test_eos_answer_receipt_verifies():                                    # review: a served answer ending on EOS
+    probe = _state("olmoe", 0)
+    toks = _ask(probe, 0, max_tokens=8)[4]["output_ids"]
+    eos = toks[2]
+    k = toks.index(eos)                       # the first time the stand-in EOS appears
+    for slots in (0, 8):
+        st = _state("olmoe", slots)
+        st.tok.eos_token_id = eos
+        st.eos = [eos]
+        text, finish, _, n_out, rec = _ask(st, 0, max_tokens=8)
+        assert finish == "stop" and rec["decoding"]["stop"] == "eos"
+        assert rec["output_ids"] == toks[:k + 1] and n_out == k
+        v = receipt.verify(st.model, rec)
+        assert v["ok"], v
+
+
+@pytest.mark.parametrize("val,on", [(True, True), ("true", True), (1, True), (False, False), ("false", False),
+                                    ("0", False), (None, False)])
+def test_receipt_flag_parsing(val, on):                                    # review: "false" must not mean true
+    assert server._flag(val) is on
+
+
+def test_receipt_without_fingerprint_reports_weights_unchecked():          # review: no crash on a null fingerprint
+    st = _state("olmoe", 0)
+    st._fp = None
+    rec = _ask(st, 0, max_tokens=4)[4]
+    assert rec["model"]["fingerprint"] is None
+    v = receipt.verify(st.model, rec, fp={"sha256": "tiny", "mode": "headers"})
+    assert v["checks"]["weights"] is False and not v["ok"]
+
+
+def test_stream_error_stays_inside_the_stream():                           # review: no second HTTP response
+    import http.client
+    import json
+    st = _state("olmoe", 0)
+
+    def boom(*a, **k):
+        raise RuntimeError("engine exploded")
+    orig = server._run
+    server._run = boom
+    srv = server.make_server(st, "127.0.0.1", 0)
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=30)
+        c.request("POST", "/v1/completions", json.dumps({"prompt": "hi", "stream": True}),
+                  {"Content-Type": "application/json"})
+        r = c.getresponse()
+        assert r.status == 200
+        body = r.read().decode()                  # a clean chunked body: an error event, then [DONE]
+        events = [ln[6:] for ln in body.splitlines() if ln.startswith("data: ")]
+        assert "engine exploded" in json.loads(events[0])["error"]["message"]
+        assert events[-1] == "[DONE]" and "HTTP/1.1 500" not in body
+    finally:
+        server._run = orig
+        srv.shutdown()
+        srv.server_close()

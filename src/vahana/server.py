@@ -81,6 +81,13 @@ class _State:
         return self._fp
 
 
+def _flag(v) -> bool:
+    """A request flag: JSON true, a nonzero number, or the strings "true"/"1"/"yes"/"on" ("false" stays false)."""
+    if isinstance(v, str):
+        return v.strip().lower() in ("1", "true", "yes", "on")
+    return bool(v)
+
+
 def _receipt(st: _State, ids, out_ids, logits, max_tokens, sampler):
     from . import receipt as _rc
     if sampler is not None:                      # the receipt records the request's settings, not the advanced step
@@ -101,7 +108,7 @@ def _run(st: _State, text: str, req: dict, emit=None):
     stops = req.get("stop") or []
     stops = [stops] if isinstance(stops, str) else list(stops)
     sampler = make_sampler(float(req.get("temperature") or 0), float(req.get("top_p") or 1.0), int(req.get("seed") or 0))
-    want = bool(req.get("receipt"))
+    want = _flag(req.get("receipt"))
     rec = None
     out_ids: list[int] = []
     state = {"text": "", "sent": 0, "finish": "length"}
@@ -161,6 +168,14 @@ def _run(st: _State, text: str, req: dict, emit=None):
 def serve(model, tok, host: str = "127.0.0.1", port: int = 8000, name: str = "vahana-model", slots: int = 16,
           max_len: int = 4096, model_dir: str | None = None):
     st = _State(model, tok, name, slots=slots, max_len=max_len, model_dir=model_dir)
+    srv = make_server(st, host, port)
+    mode = f"continuous batching, {slots} slots" if st.engine is not None else "one request at a time"
+    print(f"vahana: serving {name} on http://{host}:{srv.server_address[1]}/v1 ({mode})", flush=True)
+    srv.serve_forever()
+
+
+def make_server(st: _State, host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPServer:
+    """The HTTP server for one model state (port 0 picks a free port; see srv.server_address)."""
 
     class H(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -218,7 +233,7 @@ def serve(model, tok, host: str = "127.0.0.1", port: int = 8000, name: str = "va
             rid = ("chatcmpl-" if chat else "cmpl-") + uuid.uuid4().hex[:24]
             created = int(time.time())
             obj = "chat.completion" if chat else "text_completion"
-            if req.get("stream"):
+            if _flag(req.get("stream")):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.send_header("Cache-Control", "no-cache")
@@ -235,7 +250,15 @@ def serve(model, tok, host: str = "127.0.0.1", port: int = 8000, name: str = "va
                         {"index": 0, "text": delta, "finish_reason": None}
                     send(json.dumps({"id": rid, "object": obj + ".chunk" if chat else obj, "created": created,
                                      "model": st.name, "choices": [ch]}))
-                _, finish, _, _, rec = _run(st, text, req, emit)
+                try:
+                    _, finish, _, _, rec = _run(st, text, req, emit)
+                except (BrokenPipeError, ConnectionResetError):
+                    raise
+                except Exception as e:  # noqa: BLE001 - headers are sent: report inside the stream, then end it
+                    send(json.dumps({"error": {"message": f"{type(e).__name__}: {str(e)[:300]}"}}))
+                    send("[DONE]")
+                    self.wfile.write(b"0\r\n\r\n")
+                    return
                 end = {"index": 0, "delta": {}, "finish_reason": finish} if chat else \
                     {"index": 0, "text": "", "finish_reason": finish}
                 last = {"id": rid, "object": obj + ".chunk" if chat else obj, "created": created,
@@ -255,7 +278,4 @@ def serve(model, tok, host: str = "127.0.0.1", port: int = 8000, name: str = "va
                 body["vahana_receipt"] = rec
             self._json(200, body)
 
-    srv = ThreadingHTTPServer((host, port), H)
-    mode = f"continuous batching, {slots} slots" if st.engine is not None else "one request at a time"
-    print(f"vahana: serving {name} on http://{host}:{port}/v1 ({mode})", flush=True)
-    srv.serve_forever()
+    return ThreadingHTTPServer((host, port), H)
