@@ -1,0 +1,117 @@
+{
+ "canary": "vahana-canary/1",
+ "time": "2026-12-01T23:55:00+0530",
+ "host": {
+  "name": "laptop (RTX 3050 Ti)",
+  "platform": "win32",
+  "machine": "AMD64",
+  "torch": "2.11.0+cu128",
+  "transformers": "5.20.2",
+  "vahana": "1.4.0"
+ },
+ "inject": null,
+ "note": null,
+ "devices": {
+  "cpu": {
+   "isa": "avx2",
+   "ok": true,
+   "checks": {
+    "model:mixtral": {
+     "ok": true,
+     "hash": "ce34fc14fa082f131ee2dd69",
+     "want": "ce34fc14fa082f131ee2dd69",
+     "s": 4.7
+    },
+    "model:olmoe": {
+     "ok": true,
+     "hash": "782a7ec8150c68e9a6c2b529",
+     "want": "782a7ec8150c68e9a6c2b529",
+     "s": 1.63
+    },
+    "model:qwen3_moe": {
+     "ok": true,
+     "hash": "09be7f5e561a4f88611e801b",
+     "want": "09be7f5e561a4f88611e801b",
+     "s": 0.76
+    },
+    "model:deepseek_v3": {
+     "ok": true,
+     "hash": "a9891d8bb9e8da81495a9bd8",
+     "want": "a9891d8bb9e8da81495a9bd8",
+     "s": 0.83
+    },
+    "model:qwen3_5_moe_text": {
+     "ok": true,
+     "hash": "784e009672aedc311de8bf68",
+     "want": "784e009672aedc311de8bf68",
+     "s": 4.46
+    },
+    "model:gpt_oss": {
+     "ok": true,
+     "hash": "f3548c33680e62308ae5085a",
+     "want": "f3548c33680e62308ae5085a",
+     "s": 1.44
+    },
+    "sampler": {
+     "ok": true,
+     "hash": "15b4e850ddd9f5f815e5c90e",
+     "want": "15b4e850ddd9f5f815e5c90e"
+    }
+   },
+   "seconds": 13.9
+  },
+  "cuda": {
+   "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+   "ok": true,
+   "checks": {
+    "model:mixtral": {
+     "ok": true,
+     "hash": "ce34fc14fa082f131ee2dd69",
+     "want": "ce34fc14fa082f131ee2dd69",
+     "s": 2.69
+    },
+    "model:olmoe": {
+     "ok": true,
+     "hash": "782a7ec8150c68e9a6c2b529",
+     "want": "782a7ec8150c68e9a6c2b529",
+     "s": 1.47
+    },
+    "model:qwen3_moe": {
+     "ok": true,
+     "hash": "09be7f5e561a4f88611e801b",
+     "want": "09be7f5e561a4f88611e801b",
+     "s": 0.63
+    },
+    "model:deepseek_v3": {
+     "ok": true,
+     "hash": "a9891d8bb9e8da81495a9bd8",
+     "want": "a9891d8bb9e8da81495a9bd8",
+     "s": 0.68
+    },
+    "model:qwen3_5_moe_text": {
+     "ok": true,
+     "hash": "784e009672aedc311de8bf68",
+     "want": "784e009672aedc311de8bf68",
+     "s": 2.97
+    },
+    "model:gpt_oss": {
+     "ok": true,
+     "hash": "f3548c33680e62308ae5085a",
+     "want": "f3548c33680e62308ae5085a",
+     "s": 1.88
+    },
+    "sampler": {
+     "ok": true,
+     "hash": "15b4e850ddd9f5f815e5c90e",
+     "want": "15b4e850ddd9f5f815e5c90e"
+    }
+   },
+   "seconds": 10.4
+  }
+ },
+ "agreement": {
+  "ok": true,
+  "differ": []
+ },
+ "ok": true
+}

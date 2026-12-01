@@ -1,0 +1,898 @@
+{
+ "device": "cpu",
+ "torch": "2.10.0+cpu",
+ "transformers": "5.13.1",
+ "seconds": 294.1,
+ "summary": {
+  "expert/bit0": "2/6",
+  "expert/bit2": "5/6",
+  "expert/bit4": "6/6",
+  "expert/bit6": "6/6",
+  "expert/bit7": "6/6",
+  "expert/bit10": "6/6",
+  "expert/bit14": "6/6",
+  "expert/bit15": "6/6",
+  "attention/bit0": "5/6",
+  "attention/bit2": "6/6",
+  "attention/bit4": "6/6",
+  "attention/bit6": "6/6",
+  "attention/bit7": "6/6",
+  "attention/bit10": "6/6",
+  "attention/bit14": "6/6",
+  "attention/bit15": "6/6",
+  "logits/bit0": "6/6",
+  "logits/bit2": "6/6",
+  "logits/bit4": "6/6",
+  "logits/bit6": "6/6",
+  "logits/bit7": "6/6",
+  "logits/bit10": "6/6",
+  "logits/bit14": "6/6",
+  "logits/bit15": "6/6"
+ },
+ "rows": [
+  {
+   "site": "expert",
+   "family": "mixtral",
+   "bit": 0,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "mixtral",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "mixtral",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "mixtral",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "mixtral",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "mixtral",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "mixtral",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "mixtral",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "olmoe",
+   "bit": 0,
+   "detected": false
+  },
+  {
+   "site": "expert",
+   "family": "olmoe",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "olmoe",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "olmoe",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "olmoe",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "olmoe",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "olmoe",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "olmoe",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_moe",
+   "bit": 0,
+   "detected": false
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_moe",
+   "bit": 2,
+   "detected": false
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_moe",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_moe",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_moe",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_moe",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_moe",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_moe",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "deepseek_v3",
+   "bit": 0,
+   "detected": false
+  },
+  {
+   "site": "expert",
+   "family": "deepseek_v3",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "deepseek_v3",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "deepseek_v3",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "deepseek_v3",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "deepseek_v3",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "deepseek_v3",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "deepseek_v3",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_5_moe_text",
+   "bit": 0,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_5_moe_text",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_5_moe_text",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_5_moe_text",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_5_moe_text",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_5_moe_text",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_5_moe_text",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "qwen3_5_moe_text",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "gpt_oss",
+   "bit": 0,
+   "detected": false
+  },
+  {
+   "site": "expert",
+   "family": "gpt_oss",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "gpt_oss",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "gpt_oss",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "gpt_oss",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "gpt_oss",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "gpt_oss",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "expert",
+   "family": "gpt_oss",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "mixtral",
+   "bit": 0,
+   "detected": false
+  },
+  {
+   "site": "attention",
+   "family": "mixtral",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "mixtral",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "mixtral",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "mixtral",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "mixtral",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "mixtral",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "mixtral",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "olmoe",
+   "bit": 0,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "olmoe",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "olmoe",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "olmoe",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "olmoe",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "olmoe",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "olmoe",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "olmoe",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_moe",
+   "bit": 0,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_moe",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_moe",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_moe",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_moe",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_moe",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_moe",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_moe",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "deepseek_v3",
+   "bit": 0,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "deepseek_v3",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "deepseek_v3",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "deepseek_v3",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "deepseek_v3",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "deepseek_v3",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "deepseek_v3",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "deepseek_v3",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_5_moe_text",
+   "bit": 0,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_5_moe_text",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_5_moe_text",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_5_moe_text",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_5_moe_text",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_5_moe_text",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_5_moe_text",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "qwen3_5_moe_text",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "gpt_oss",
+   "bit": 0,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "gpt_oss",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "gpt_oss",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "gpt_oss",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "gpt_oss",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "gpt_oss",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "gpt_oss",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "attention",
+   "family": "gpt_oss",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "mixtral",
+   "bit": 0,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "mixtral",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "mixtral",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "mixtral",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "mixtral",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "mixtral",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "mixtral",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "mixtral",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "olmoe",
+   "bit": 0,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "olmoe",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "olmoe",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "olmoe",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "olmoe",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "olmoe",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "olmoe",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "olmoe",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_moe",
+   "bit": 0,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_moe",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_moe",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_moe",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_moe",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_moe",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_moe",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_moe",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "deepseek_v3",
+   "bit": 0,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "deepseek_v3",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "deepseek_v3",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "deepseek_v3",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "deepseek_v3",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "deepseek_v3",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "deepseek_v3",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "deepseek_v3",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_5_moe_text",
+   "bit": 0,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_5_moe_text",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_5_moe_text",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_5_moe_text",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_5_moe_text",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_5_moe_text",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_5_moe_text",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "qwen3_5_moe_text",
+   "bit": 15,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "gpt_oss",
+   "bit": 0,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "gpt_oss",
+   "bit": 2,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "gpt_oss",
+   "bit": 4,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "gpt_oss",
+   "bit": 6,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "gpt_oss",
+   "bit": 7,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "gpt_oss",
+   "bit": 10,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "gpt_oss",
+   "bit": 14,
+   "detected": true
+  },
+  {
+   "site": "logits",
+   "family": "gpt_oss",
+   "bit": 15,
+   "detected": true
+  }
+ ]
+}

@@ -2,6 +2,7 @@
 
   vahana run   MODEL_DIR --prompt "..." [--gpu-budget GB] [--max-tokens N]
   vahana serve MODEL_DIR [--gpu-budget GB] [--port 8000] [--host 127.0.0.1]
+  vahana canary [--device all] [--json r.json]   every device here: same bits as every other machine? (D7)
   vahana selftest [--device cpu|cuda]        tiny models of 18 families: same bits as the reference H100?
   vahana doctor [MODEL_DIR ...]              this machine, and how each model would run here (and how fast)
   vahana run MODEL_DIR --prompt "..." --receipt r.json     also write a receipt (verifiable inference, v1.2)
@@ -139,6 +140,9 @@ def main(argv=None):
         from . import __version__
         print(f"vahana {__version__}")
         return 0
+    if argv[:1] == ["canary"]:                        # D7: cross-vendor hardware check (golden answers per device)
+        from .canary import main as canary
+        return canary(argv[1:])
     if argv[:1] == ["selftest"]:                      # same bits as the reference machine? (tiny models, no download)
         from .selftest import main as selftest
         return selftest(argv[1:])

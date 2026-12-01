@@ -30,7 +30,14 @@ stopping point is the client's choice.
 | B3 | **Met.** A stop-string stop returns `stop: client`; its tokens are a prefix of the full answer and verify |
 | B4 | **Met.** A changed output token (receipt re-hashed) fails at the changed step |
 | B5 | **Met.** Without `"receipt"`, the engine records no logits |
-| B6 | **Met on CPU, GPU pending.** A real `vahana serve` process (OLMoE-1B-7B, CPU, 4 slots) answered 4 concurrent HTTP requests with receipts: greedy, sampled (T = 0.8, top-p 0.95, seed 7), streamed, and a stop string. Each passed `vahana verify` in a fresh process: 16 tokens in 4.07 s, 20 in 5.9 s, 16 in 4.03 s, 7 in 1.28 s. The laptop-GPU → CPU run with Qwen3-30B 4-bit waits for a CUDA torch environment (the earlier one was in a cleared temp folder); GPU → CPU receipts themselves are already shown for `vahana run` (experiments/v12_receipts) and use the same receipt code |
+| B6 | **Met.** (a) CPU: a real `vahana serve` process (OLMoE-1B-7B, CPU, 4 slots) answered 4 concurrent HTTP requests with receipts (greedy, sampled T = 0.8 / top-p 0.95 / seed 7, streamed, stop string); each passed `vahana verify` in a fresh process (16 tokens 4.07 s, 20 in 5.9 s, 16 in 4.03 s, 7 in 1.28 s). (b) **GPU → CPU (2026-12-02):** Qwen3-30B 4-bit served from the laptop's RTX 3050 Ti (4 GB, torch 2.11+cu128, transformers 5.20.2), 4 concurrent requests right after startup: a greedy chat answer (40 tokens), a sampled chat answer (T = 0.7, top-p 0.9, seed 42; 40 tokens), a streamed completion (32 tokens) and a stop-string completion (14 tokens, `stop: client`). All four verified bit for bit on the same laptop's **CPU**: 11.25 s, 12.18 s, 7.58 s and 5.16 s |
+
+**A server bug found and fixed on the way (it predates D1).** On the GPU, the first batch of concurrent requests after
+startup failed with HTTP 500 `cudaErrorStreamCaptureInvalidated`: each request's handler thread copied its prompt ids
+to the GPU while the engine thread was capturing its first CUDA graph, and GPU work from another thread during capture
+invalidates it. Later batches worked, which is why it went unnoticed. Prompt ids now stay on the CPU in the request
+thread (the engine takes a list anyway). Reproduced twice before the fix (all 3 requests failed); after it, the same
+first batch of 4 succeeded and verified.
 
 The full CPU test list (CI's 20 files plus this one) passes: 166 passed, 56 skipped (GPU-only).
 

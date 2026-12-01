@@ -79,6 +79,8 @@ vahana bench  /models/Qwen3-30B-A3B --json bench.json                         # 
 ```
 The server returns receipts too: add `"receipt": true` to a `/v1/completions` or `/v1/chat/completions` request and the response carries `vahana_receipt` (in the last chunk when streaming). A receipt for an answer served inside a continuous batch is identical to the same request run alone.
 
+`vahana canary` uses the same property as a hardware check: every CPU and GPU on the machine must reproduce one shared reference and agree with each other, so a faulty device, a wrong driver or a host that isn't running what it claims shows up as FAIL (`--json` for a report, `--every N` to repeat). In a fault-injection sweep it caught every single-bit flip that changed the model's output ([experiments/d7_canary](https://github.com/vahana-ai/Vahana/blob/main/experiments/d7_canary/README.md)).
+
 A receipt records:
 - the prompt's token ids and the decoding settings;
 - a fingerprint of the weights;

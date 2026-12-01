@@ -93,7 +93,10 @@ def _receipt(st: _State, ids, out_ids, logits, max_tokens, sampler):
 def _run(st: _State, text: str, req: dict, emit=None):
     """Generate for one prompt; emit(delta_text) is called as text arrives.
     Returns (text, finish, n_in, n_out, receipt or None)."""
-    ids = st.tok(text, return_tensors="pt").input_ids.to(getattr(st.model, "_vahana_device", "cuda"))
+    # Prompt ids stay on the CPU in this (request) thread: the engine thread may be capturing a CUDA graph, and any GPU
+    # work from another thread during capture invalidates it (the first concurrent batch after startup failed with
+    # cudaErrorStreamCaptureInvalidated). They move to the GPU only on the one-request-at-a-time path, under the lock.
+    ids = st.tok(text, return_tensors="pt").input_ids
     max_tokens = int(req.get("max_tokens") or 16)
     stops = req.get("stop") or []
     stops = [stops] if isinstance(stops, str) else list(stops)
@@ -144,8 +147,8 @@ def _run(st: _State, text: str, req: dict, emit=None):
             rec = _receipt(st, ids, list(r.ids), torch.stack(r.logits), max_tokens, sampler)
     else:
         with st.lock:
-            g = decode.generate(st.model, ids, max_new_tokens=max_tokens, sampler=sampler, on_token=on_token,
-                                return_logits=want)
+            g = decode.generate(st.model, ids.to(getattr(st.model, "_vahana_device", "cpu")),
+                                max_new_tokens=max_tokens, sampler=sampler, on_token=on_token, return_logits=want)
         if want:
             lg = g["logits"]
             rec = _receipt(st, ids, [int(t) for t in g["ids"].view(-1).tolist()], lg.reshape(-1, lg.shape[-1]),
