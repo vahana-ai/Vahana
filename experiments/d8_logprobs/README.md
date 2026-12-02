@@ -36,6 +36,12 @@ reproduces exactly, and a scoring call whose numbers equal the generation-time n
 | B4 | **Met.** The official `openai` client (2.36) parses completions and chat responses with logprobs and top_logprobs, streaming and not; token ids sent back as the prompt give the same tokens and logprobs |
 | B5 | **Met, narrowly.** OLMoE-1B-7B served on the laptop GPU (3 slots, sized to its free memory), 128-token greedy answers, 6 alternating pairs, end-to-end tokens per second including the logprob computation: median 9.70 tok/s plain, 9.26 tok/s with `logprobs: 5`, a cost of 4.5% (bar ≤ 5%). The two ranges overlap (8.18–9.72 vs 9.55–10.05). The cost is the host-side log-softmax over the 50,304-token vocabulary for each token, about 6 ms (overhead.json) |
 
+**Beyond the bars: a datacenter GPU (2026-12-02, after the 1.5.0 release).** The same script on a server with an
+NVIDIA H100 NVL (96 GB) and its own CPU, with Vahana 1.5.0 installed from PyPI (torch 2.11.0+cu128, transformers
+5.20.2, as on the laptop): its CPU and its GPU agree, and all six families' hashes, covering every logprob and top-5
+list of greedy and sampled generations, are **identical to the laptop's** (cpu_gpu_h100.json vs cpu_gpu.json). The
+same logprobs on a laptop CPU, an RTX 3050 Ti, a server CPU and an H100.
+
 **Found on the way (fixed):** `vahana serve` with its defaults (16 slots × 4,096 tokens) needed 8 GB of KV cache for
 OLMoE; on the 4 GB laptop GPU the first request ran out of memory partway through allocating it, and the half-built
 cache then failed every later request with an IndexError. The engine now sizes its slots to the free GPU memory at

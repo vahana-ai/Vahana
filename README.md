@@ -101,6 +101,10 @@ A receipt shows that these weights compute this output for this prompt and these
 
 The format is an open spec, [`vahana-receipt/1`](https://github.com/vahana-ai/Vahana/blob/main/docs/receipt-spec.md), with a JSON Schema, frozen test vectors and a standalone checker that uses only the Python standard library (`vahana check answer.json`, or copy [`receipt_check.py`](https://github.com/vahana-ai/Vahana/blob/main/src/vahana/receipt_check.py) into any project). Any engine that produces the same logits can issue and check these receipts.
 
+**The same answers on a laptop and an H100.** An lm-eval run served by Vahana gives the same result for every question on a laptop CPU, a laptop RTX 3050 Ti and an NVIDIA H100, and two machines can even run a sampled NPC dialogue in lockstep ([examples/lockstep_npc.py](https://github.com/vahana-ai/Vahana/blob/main/examples/lockstep_npc.py)):
+
+![A laptop RTX 3050 Ti and an H100 run the same sampled NPC dialogue with identical hashes every turn](https://raw.githubusercontent.com/vahana-ai/Vahana/main/docs/lockstep.gif)
+
 **Snapshot tests for LLM apps.** With Vahana installed, pytest gets a `vahana_snapshot` fixture: record a model's answer once, check it bit for bit forever, on a free CPU CI runner, with a failure that names the first token that changed:
 
 ```python

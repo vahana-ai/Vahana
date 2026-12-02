@@ -1,0 +1,127 @@
+{
+ "families": {
+  "mixtral": {
+   "cpu_equals_gpu": true,
+   "score_equals_generation": true,
+   "hashes": {
+    "greedy": "6c75f9f1257a3e58deb05cbd",
+    "sampled": "cacb9e1fbb39cdb2b78da424"
+   },
+   "example": {
+    "tokens": [
+     407,
+     281,
+     241
+    ],
+    "logprobs": [
+     -5.4778707451638065,
+     -5.9420151290247105,
+     -6.018265291767538
+    ]
+   }
+  },
+  "olmoe": {
+   "cpu_equals_gpu": true,
+   "score_equals_generation": true,
+   "hashes": {
+    "greedy": "2b0855328eacf874eedadb8f",
+    "sampled": "1e9a7e59458213d4f5ecc781"
+   },
+   "example": {
+    "tokens": [
+     92,
+     163,
+     406
+    ],
+    "logprobs": [
+     -5.463294111091709,
+     -5.938899614850964,
+     -6.011118423842716
+    ]
+   }
+  },
+  "qwen3_moe": {
+   "cpu_equals_gpu": true,
+   "score_equals_generation": true,
+   "hashes": {
+    "greedy": "e55f26b8b52f77d3489e8ed6",
+    "sampled": "5453205e272fc52b04f72fdb"
+   },
+   "example": {
+    "tokens": [
+     92,
+     198,
+     425
+    ],
+    "logprobs": [
+     -5.483588381245353,
+     -5.9483054136176134,
+     -6.010152936327375
+    ]
+   }
+  },
+  "deepseek_v3": {
+   "cpu_equals_gpu": true,
+   "score_equals_generation": true,
+   "hashes": {
+    "greedy": "2f2a46781a9e740594a7d0d1",
+    "sampled": "c79f3d478b5b9391f57971ed"
+   },
+   "example": {
+    "tokens": [
+     273,
+     484,
+     140
+    ],
+    "logprobs": [
+     -5.405271782868092,
+     -5.985907953161086,
+     -6.00460513267809
+    ]
+   }
+  },
+  "qwen3_5_moe_text": {
+   "cpu_equals_gpu": true,
+   "score_equals_generation": true,
+   "hashes": {
+    "greedy": "9c2f7efb516640a0b924fb3c",
+    "sampled": "9f5e4d1a5dd1299a8f50cbba"
+   },
+   "example": {
+    "tokens": [
+     103,
+     192,
+     377
+    ],
+    "logprobs": [
+     -4.524091504859258,
+     -5.605191024460051,
+     -5.654728056113796
+    ]
+   }
+  },
+  "gpt_oss": {
+   "cpu_equals_gpu": true,
+   "score_equals_generation": true,
+   "hashes": {
+    "greedy": "5a230821792092c201b39cd5",
+    "sampled": "dec898d07466d1dbe5b75f0f"
+   },
+   "example": {
+    "tokens": [
+     274,
+     39,
+     496
+    ],
+    "logprobs": [
+     -5.566717958973124,
+     -5.986295295649592,
+     -6.019683646165124
+    ]
+   }
+  }
+ },
+ "torch": "2.11.0+cu128",
+ "gpu": "NVIDIA H100 NVL",
+ "ok": true
+}

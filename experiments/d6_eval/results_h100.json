@@ -1,0 +1,54 @@
+{
+ "verdict": {
+  "arc_easy": {
+   "hashes": {
+    "gpu_1": "a5fc4d02176154209b5a796c"
+   },
+   "records_differing_from_first_run": {
+    "gpu_1": 0
+   },
+   "identical": true
+  },
+  "gsm8k": {
+   "hashes": {
+    "gpu_1": "fae929b41df3cd24b048ae9a"
+   },
+   "records_differing_from_first_run": {
+    "gpu_1": 0
+   },
+   "identical": true
+  }
+ },
+ "runs": {
+  "gpu_1": {
+   "arc_easy": {
+    "task": "arc_easy",
+    "seconds": 125.2,
+    "metrics": {
+     "name": "arc_easy",
+     "alias": "arc_easy",
+     "sample_len": 200,
+     "acc,none": 0.75,
+     "acc_stderr,none": 0.030695456590127176,
+     "acc_norm,none": 0.735,
+     "acc_norm_stderr,none": 0.031285281590887226
+    },
+    "hash": "a5fc4d02176154209b5a796c"
+   },
+   "gsm8k": {
+    "task": "gsm8k",
+    "seconds": 38.4,
+    "metrics": {
+     "name": "gsm8k",
+     "alias": "gsm8k",
+     "sample_len": 30,
+     "exact_match,strict-match": 0.16666666666666666,
+     "exact_match_stderr,strict-match": 0.06920456654478331,
+     "exact_match,flexible-extract": 0.16666666666666666,
+     "exact_match_stderr,flexible-extract": 0.06920456654478331
+    },
+    "hash": "fae929b41df3cd24b048ae9a"
+   }
+  }
+ }
+}

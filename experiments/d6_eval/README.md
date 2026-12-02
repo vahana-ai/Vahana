@@ -18,11 +18,20 @@ form lm-eval sends.
 | B2 | Served from the laptop CPU and from its RTX 3050 Ti, every per-question record (each choice's loglikelihood and greedy flag; each generated answer) is identical, so the scores are identical to the last digit | run below (sample hashes) |
 | B3 | Concurrency changes nothing: lm-eval with 4 concurrent requests gives the same per-question records as 1 at a time | run below |
 
-## Results
+## Results (2026-12-02; laptop: Windows, RTX 3050 Ti 4 GB, 16 GB RAM; server: Linux, NVIDIA H100 NVL; Vahana 1.5.0, torch 2.11.0+cu128, transformers 5.20.2 on both)
 
-Pending. A first full run (2026-12-02) was stopped after about three hours, partway through the first of three
-passes, to free the laptop for the 1.5.0 release: on this 16 GB laptop every OLMoE scoring request pages experts in
-from disk (about 5 s per request, roughly 2,600 requests in all). It will be rerun with the protocol above, unchanged.
-What already holds: lm-eval 0.4.13 runs against `vahana serve` unmodified (a 30-question arc_easy check: accuracy
-0.70), and the server's one-pass scoring equals the generate-then-score path in every token and logprob
-(tests/test_logprobs.py).
+| # | Result |
+|---|---|
+| B1 | **Met.** lm-eval 0.4.13 `local-completions`, unmodified, ran against `vahana serve` (OLMoE-1B-7B): arc_easy, 200 questions, acc 0.750 (acc_norm 0.735); gsm8k, 30 questions, greedy generation, exact match 0.167 (5 of 30) |
+| B2 | **Met.** Laptop GPU and laptop CPU: every per-question record identical (all 800 arc_easy choice loglikelihoods and greedy flags, all 30 gsm8k answers word for word); record hashes `a5fc4d02176154209b5a796c` (arc_easy) and `fae929b41df3cd24b048ae9a` (gsm8k) on both (results.json) |
+| B3 | **Met.** The GPU with 4 concurrent requests gives the same two hashes: 0 records differ |
+
+**Beyond the bars: a datacenter GPU.** The GPU pass on a server with an NVIDIA H100 NVL, with Vahana 1.5.0 installed
+from PyPI, gives the same two hashes (results_h100.json, results_h100_records.json): the same evaluation, question by
+question, on a laptop CPU, a laptop GPU and an H100. Times: arc_easy 2,287 s on the laptop GPU (its experts page in
+from disk; 16 GB of RAM) and 125 s on the H100; gsm8k 625 s and 38 s.
+
+A first run was stopped partway for the 1.5.0 release; this is the full rerun with the protocol above, unchanged.
+
+**What this supports saying:** with Vahana, an evaluation score is a property of the model and the harness, not of
+the machine: the same per-question results on a laptop CPU, a laptop GPU and an H100, and with concurrent requests.
