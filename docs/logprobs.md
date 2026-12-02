@@ -15,6 +15,7 @@ remove its own side of the mismatch.)
 | `logprobs: true`, `top_logprobs: k` | chat | the same, in the chat shape (`choices[0].logprobs.content`) |
 | `logprobs_mode` | both | `raw_logprobs` (default): the model's distribution. `processed_logprobs`: after dividing by `temperature` (the top-p cut is not applied) |
 | `prompt: [ids]` | completions | the prompt as token ids: no re-tokenization |
+| `prompt: [[ids], [ids], ...]` or a list of strings | completions | several prompts in one request: one choice each (`index` i), each exactly as if sent alone (lm-eval sends this) |
 | `return_token_ids: true` | both | adds `prompt_token_ids` and `token_ids` (every generated id, EOS included) to the choice |
 | `echo: true` | completions | prepend the prompt; with `logprobs`, also its tokens' logprobs (the first is `null`) |
 | `max_tokens: 0` | completions | with `echo`: score only, generate nothing |
@@ -60,3 +61,15 @@ basic operations and exact exponent handling, so any machine and any numpy give 
 
 Top-k lists are ordered by logprob, ties by ascending token id. Accuracy: within 2e-13 of fp64 `torch.log_softmax`
 over vocabularies up to 151,936.
+
+## Evaluations with lm-evaluation-harness
+
+lm-eval's `local-completions` backend works against `vahana serve` unchanged:
+
+```bash
+vahana serve /models/OLMoE-1B-7B-0924 --port 8000 --name olmoe
+lm-eval run --model local-completions   --model_args base_url=http://127.0.0.1:8000/v1/completions,model=olmoe,tokenizer=/models/OLMoE-1B-7B-0924,tokenized_requests=True   --tasks arc_easy
+```
+
+Because every logprob and every greedy token is the same on every machine, the per-question results, and so the
+score, are the same on any CPU or GPU Vahana runs on ([experiments/d6_eval](../experiments/d6_eval/README.md)).

@@ -116,31 +116,40 @@ def disk_read_gbs(path: str, limit: int = 2 * 2**30) -> float:
     return n / dt / 1e9 if dt > 0 else 0.0
 
 
+def sizes(cfg: dict, tensors, name: str = "") -> dict:
+    """Expert / non-expert bytes from config.json and (tensor name, data_offsets, shape) triples (D3: shared with
+    `vahana pull`, which reads the headers over HTTP)."""
+    tc = cfg.get("text_config", cfg)
+    E = next((tc.get(k) for k in ("num_experts", "n_routed_experts", "num_local_experts") if tc.get(k)), None)
+    exp = non = 0
+    for tname, off, shp in tensors:
+        b = off[1] - off[0]
+        if EXPERT_RE.search(tname) or (E and len(shp) == 3 and shp[0] == E):    # per-expert or fused experts
+            exp += b
+        else:
+            non += b
+    K = tc.get("num_experts_per_tok") or tc.get("moe_k") or 0
+    return {"name": name, "type": tc.get("model_type", cfg.get("model_type")), "layers": tc.get("num_hidden_layers"),
+            "experts": E, "top_k": K, "expert_bytes": exp, "nonexpert_bytes": non,
+            "active_expert_bytes": exp * K / E if E else 0.0}
+
+
 def model(path: str) -> dict:
     """Sizes from config.json and the safetensors headers (no weights read)."""
     cfg = json.load(open(os.path.join(path, "config.json")))
-    tc = cfg.get("text_config", cfg)
     shards = sorted(f for f in os.listdir(path) if f.endswith(".safetensors"))
-    E = next((tc.get(k) for k in ("num_experts", "n_routed_experts", "num_local_experts") if tc.get(k)), None)
-    exp = non = 0
-    for s in shards:
-        with open(os.path.join(path, s), "rb") as f:
-            n = struct.unpack("<Q", f.read(8))[0]
-            hdr = json.loads(f.read(n))
-        for name, meta in hdr.items():
-            if name == "__metadata__":
-                continue
-            b = meta["data_offsets"][1] - meta["data_offsets"][0]
-            shp = meta.get("shape", [])
-            if EXPERT_RE.search(name) or (E and len(shp) == 3 and shp[0] == E):    # per-expert or fused experts
-                exp += b
-            else:
-                non += b
-    K = tc.get("num_experts_per_tok") or tc.get("moe_k") or 0
-    return {"name": os.path.basename(os.path.normpath(path)), "type": tc.get("model_type", cfg.get("model_type")),
-            "layers": tc.get("num_hidden_layers"), "experts": E, "top_k": K, "expert_bytes": exp,
-            "nonexpert_bytes": non, "active_expert_bytes": exp * K / E if E else 0.0,
-            "shard": os.path.join(path, shards[0]) if shards else None, "disk_free_gb": _disk_free(path)}
+
+    def tensors():
+        for s in shards:
+            with open(os.path.join(path, s), "rb") as f:
+                n = struct.unpack("<Q", f.read(8))[0]
+                hdr = json.loads(f.read(n))
+            for tname, meta in hdr.items():
+                if tname != "__metadata__":
+                    yield tname, meta["data_offsets"], meta.get("shape", [])
+    m = sizes(cfg, tensors(), os.path.basename(os.path.normpath(path)))
+    m.update(shard=os.path.join(path, shards[0]) if shards else None, disk_free_gb=_disk_free(path))
+    return m
 
 
 def _disk_free(path: str) -> float:

@@ -109,18 +109,19 @@ def logits_for(model, prompt_ids, completion_ids):
     return r["logits"].reshape(-1, r["logits"].shape[-1]).float().cpu()
 
 
-def prompt_logits(model, prompt_ids):
-    """fp32 logits [len(prompt) - 1, V]: row j predicts prompt[j + 1] (one prefill pass over the prompt)."""
+def prompt_logits(model, prompt_ids, keep_last: bool = False):
+    """fp32 logits [len(prompt) - 1, V]: row j predicts prompt[j + 1] (one prefill pass over the prompt). keep_last
+    also returns the last row (the next token's logits): then [len(prompt), V]."""
     import torch
     from .experts import ensure_model
     ensure_model(model)
     dev = getattr(model, "_vahana_device", None) or next(model.parameters()).device
     p = [int(t) for t in prompt_ids]
-    if len(p) < 2:
+    if len(p) < (1 if keep_last else 2):
         return torch.zeros(0, model.config.get_text_config().vocab_size)
     with torch.no_grad():
-        lg = model(torch.tensor([p], dtype=torch.long, device=dev), use_cache=False).logits[0, :-1]
-    return lg.float().cpu()
+        lg = model(torch.tensor([p], dtype=torch.long, device=dev), use_cache=False).logits[0]
+    return (lg if keep_last else lg[:-1]).float().cpu()
 
 
 def score(model, prompt_ids, completion_ids, k: int = 0, mode: str = "raw_logprobs",

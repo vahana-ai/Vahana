@@ -1,0 +1,47 @@
+vahana pull allenai/OLMoE-1B-7B-0924 @ 6d84c48581ec
+  model     olmoe, bfloat16 weights
+            16 layers, 64 experts, top-8: non-expert 0.9 GB, experts 12.0 GB, an average token reads 1.5 GB of experts
+  download  9 files, 12.9 GB (skipping 3 files, 0.0 GB, Vahana does not read)
+  disk      151.9 GB free at C:\Users\ADITYA SAI TEJA B\Downloads\LDLS\vahana_push\Vahana\models\OLMoE-1B-7B-0924
+  here      device=cuda: non-expert in GPU, experts streamed from disk (about 44% cached in RAM); about 1.6 tok/s decode (rough)
+  verdict   ok (dry run: nothing downloaded)
+
+vahana pull Qwen/Qwen3-30B-A3B @ ad44e777bcd1
+  model     qwen3_moe, bfloat16 weights
+            48 layers, 128 experts, top-8: non-expert 2.9 GB, experts 54.0 GB, an average token reads 3.4 GB of experts
+  download  23 files, 56.9 GB (skipping 3 files, 0.0 GB, Vahana does not read)
+  disk      148.4 GB free at C:\Users\ADITYA SAI TEJA B\Downloads\LDLS\vahana_push\Vahana\models\Qwen3-30B-A3B
+  here      device=cuda: non-expert in GPU 2.4 GB + CPU RAM 0.5 GB, experts streamed from disk (about 8% cached in RAM); about 0.5 tok/s decode (rough)
+  verdict   ok (dry run: nothing downloaded)
+
+vahana pull RedHatAI/Qwen3-30B-A3B-quantized.w4a16 @ 1c842a5000fe
+  model     qwen3_moe, compressed-tensors int4 (w4a16): exact 4-bit
+            48 layers, 128 experts, top-8: non-expert 1.6 GB, experts 13.9 GB, an average token reads 0.9 GB of experts
+  download  13 files, 15.6 GB (skipping 3 files, 0.0 GB, Vahana does not read)
+  disk      148.4 GB free at C:\Users\ADITYA SAI TEJA B\Downloads\LDLS\vahana_push\Vahana\models\Qwen3-30B-A3B-quantized.w4a16
+  here      device=cuda: non-expert in GPU, experts streamed from disk (about 33% cached in RAM); about 2.4 tok/s decode (rough)
+  verdict   ok (dry run: nothing downloaded)
+
+vahana pull NousResearch/Nous-Hermes-2-Mixtral-8x7B-DPO @ 286ae6737d04
+  model     mixtral, bfloat16 weights
+            32 layers, 8 experts, top-2: non-expert 3.0 GB, experts 84.0 GB, an average token reads 21.0 GB of experts
+  download  27 files, 87.0 GB (skipping 3 files, 0.0 GB, Vahana does not read)
+  disk      148.4 GB free at C:\Users\ADITYA SAI TEJA B\Downloads\LDLS\vahana_push\Vahana\models\Nous-Hermes-2-Mixtral-8x7B-DPO
+  here      device=cuda: non-expert in GPU 2.4 GB + CPU RAM 0.6 GB, experts streamed from disk (about 5% cached in RAM); about 0.1 tok/s decode (rough)
+  verdict   ok (dry run: nothing downloaded)
+
+vahana pull deepseek-ai/DeepSeek-V2-Lite @ 604d5664dddd
+  model     deepseek_v2, bfloat16 weights
+            27 layers, 64 experts, top-6: non-expert 2.4 GB, experts 26.8 GB, an average token reads 2.5 GB of experts
+  download  9 files, 29.3 GB (skipping 6 files, 0.0 GB, Vahana does not read)
+  disk      148.4 GB free at C:\Users\ADITYA SAI TEJA B\Downloads\LDLS\vahana_push\Vahana\models\DeepSeek-V2-Lite
+  here      device=cuda: non-expert in GPU 2.4 GB + CPU RAM 0.0 GB, experts streamed from disk (about 16% cached in RAM); about 0.7 tok/s decode (rough)
+  verdict   ok (dry run: nothing downloaded)
+
+vahana pull openai/gpt-oss-20b @ 6cee5e81ee83
+  model     gpt_oss, quantized as mxfp4: not supported yet (bf16/fp16 and compressed-tensors int4 are)
+            24 layers, 32 experts, top-4: non-expert 3.3 GB, experts 9.5 GB, an average token reads 1.2 GB of experts
+  download  10 files, 12.8 GB (skipping 8 files, 25.6 GB, Vahana does not read)
+  disk      148.4 GB free at C:\Users\ADITYA SAI TEJA B\Downloads\LDLS\vahana_push\Vahana\models\gpt-oss-20b
+  here      device=cuda: non-expert in GPU 2.4 GB + CPU RAM 0.9 GB, experts streamed from disk (about 36% cached in RAM); about 1.6 tok/s decode (rough)
+  verdict   NOT SUPPORTED: nothing downloaded (--force downloads anyway)

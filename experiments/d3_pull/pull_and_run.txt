@@ -1,0 +1,9 @@
+== tiny-random-MixtralForCausalLM
+[6 tokens, 24.23 tok/s decode, prefill 0.08s, graph off: None]
+?watch languages photography critic serving
+== tiny-random-OlmoeForCausalLM
+[6 tokens, 38.22 tok/s decode, prefill 0.14s, graph off: None]
+ abol?device algorithm?riter
+== tiny-random-Qwen3MoeForCausalLM
+[6 tokens, 34.56 tok/s decode, prefill 0.12s, graph off: None]
+Badgeetween Inflatereply"):Ut

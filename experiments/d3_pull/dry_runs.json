@@ -1,0 +1,106 @@
+[
+ {
+  "repo": "allenai/OLMoE-1B-7B-0924",
+  "exit": 0,
+  "supported": true,
+  "why": "olmoe, bfloat16 weights",
+  "hub_safetensors_bytes": 13838721960,
+  "header_tensor_bytes": 13838323712,
+  "download_bytes": 13841130907,
+  "skipped": {
+   ".gitattributes": 2140,
+   "README.md": 7270,
+   "olmoe-logo.png": 23827
+  },
+  "expert_bytes": 12884901888,
+  "nonexpert_bytes": 953421824
+ },
+ {
+  "repo": "Qwen/Qwen3-30B-A3B",
+  "exit": 0,
+  "supported": true,
+  "why": "qwen3_moe, bfloat16 weights",
+  "hub_safetensors_bytes": 61066575648,
+  "header_tensor_bytes": 61064245248,
+  "download_bytes": 61084157680,
+  "skipped": {
+   ".gitattributes": 1570,
+   "LICENSE": 11343,
+   "README.md": 16798
+  },
+  "expert_bytes": 57982058496,
+  "nonexpert_bytes": 3082186752
+ },
+ {
+  "repo": "RedHatAI/Qwen3-30B-A3B-quantized.w4a16",
+  "exit": 0,
+  "supported": true,
+  "why": "qwen3_moe, compressed-tensors int4 (w4a16): exact 4-bit",
+  "hub_safetensors_bytes": 16693079328,
+  "header_tensor_bytes": 16686185472,
+  "download_bytes": 16714378211,
+  "skipped": {
+   ".gitattributes": 1570,
+   "README.md": 9280,
+   "recipe.yaml": 372
+  },
+  "expert_bytes": 14948794368,
+  "nonexpert_bytes": 1737391104
+ },
+ {
+  "repo": "NousResearch/Nous-Hermes-2-Mixtral-8x7B-DPO",
+  "exit": 0,
+  "supported": true,
+  "why": "mixtral, bfloat16 weights",
+  "hub_safetensors_bytes": 93405746272,
+  "header_tensor_bytes": 93405618176,
+  "download_bytes": 93408131228,
+  "skipped": {
+   ".gitattributes": 1519,
+   "README.md": 14202,
+   "transformers_inference_example.py": 1401
+  },
+  "expert_bytes": 90194313216,
+  "nonexpert_bytes": 3211304960
+ },
+ {
+  "repo": "deepseek-ai/DeepSeek-V2-Lite",
+  "exit": 0,
+  "supported": true,
+  "why": "deepseek_v2, bfloat16 weights",
+  "hub_safetensors_bytes": 31413626576,
+  "header_tensor_bytes": 31412968448,
+  "download_bytes": 31418716933,
+  "skipped": {
+   ".gitattributes": 1519,
+   "LICENSE": 13759,
+   "README.md": 15498,
+   "configuration_deepseek.py": 10338,
+   "modeling_deepseek.py": 78672,
+   "tokenization_deepseek_fast.py": 1368
+  },
+  "expert_bytes": 28789702656,
+  "nonexpert_bytes": 2623265792
+ },
+ {
+  "repo": "openai/gpt-oss-20b",
+  "exit": 2,
+  "supported": false,
+  "why": "gpt_oss, quantized as mxfp4: not supported yet (bf16/fp16 and compressed-tensors int4 are)",
+  "hub_safetensors_bytes": 13761316904,
+  "header_tensor_bytes": 13761264768,
+  "download_bytes": 13789244452,
+  "skipped": {
+   ".gitattributes": 1570,
+   "LICENSE": 11357,
+   "README.md": 7095,
+   "USAGE_POLICY": 200,
+   "metal/model.bin": 13750886400,
+   "original/config.json": 376,
+   "original/dtypes.json": 13082,
+   "original/model.safetensors": 13761300984
+  },
+  "expert_bytes": 10165616640,
+  "nonexpert_bytes": 3595648128
+ }
+]

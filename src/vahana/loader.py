@@ -263,6 +263,9 @@ def load(model_dir: str, gpu_budget_gb: float | None = None, device: str = "cuda
             return _q4.dequant_compressed(h.get_tensor(ck[n + "_packed"]), h.get_tensor(ck[n + "_scale"])).to(
                 torch.bfloat16)
         if n not in ck:
+            alt = n.replace(".mlp.gate.", ".mlp.router.")     # D3: transformers 5.0 dev checkpoints name it router
+            if alt != n and alt in ck:
+                return h.get_tensor(ck[alt])
             raise KeyError(f"no checkpoint tensor for {n}")
         return h.get_tensor(ck[n])
 
@@ -319,6 +322,9 @@ def load(model_dir: str, gpu_budget_gb: float | None = None, device: str = "cuda
             if not pname.endswith(tail):
                 continue
             base = pname[: -len(tail)]
+            first = base + (src[0] if src[0].startswith(".") else "." + src[0]).replace("*", "0")
+            if first not in ck and first + "_packed" not in ck:
+                continue                                # D3: already fused in the file (saved by transformers 5)
             got[leaf] = [[get_expert(base + (p if p.startswith(".") else "." + p).replace("*", str(e)))
                           for e in range(s.E)] for p in src]
         if not got and f"{s.path}.gate_up_proj" in ck and f"{s.path}.down_proj" in ck:

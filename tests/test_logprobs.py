@@ -184,3 +184,36 @@ def test_token_ids_round_trip(srv):
     assert code == 200
     assert b["choices"][0]["token_ids"] == ch["token_ids"]
     assert b["choices"][0]["logprobs"]["token_logprobs"] == ch["logprobs"]["token_logprobs"]
+
+
+@pytest.mark.parametrize("srv", [("olmoe", 8)], indirect=True)
+def test_list_of_prompts_like_lm_eval(srv):
+    """D6: lm-eval's local-completions sends {"prompt": [[ids], ...], "echo": true, "logprobs": 1, "max_tokens": 1}."""
+    p1, p2 = [5, 17, 42, 99, 3], [250, 7, 64, 11]
+    body = {"temperature": 0, "max_tokens": 1, "logprobs": 1, "echo": True, "seed": 1234}
+    code, many = srv.post("/v1/completions", {**body, "prompt": [p1, p2]})
+    assert code == 200 and [c["index"] for c in many["choices"]] == [0, 1]
+    for i, p in enumerate((p1, p2)):
+        code, one = srv.post("/v1/completions", {**body, "prompt": p})
+        a, b = many["choices"][i]["logprobs"], one["choices"][0]["logprobs"]
+        assert a["token_logprobs"] == b["token_logprobs"] and len(a["token_logprobs"]) == len(p) + 1
+        assert a["top_logprobs"] == b["top_logprobs"]
+    assert srv.post("/v1/completions", {**body, "prompt": [p1, []]})[0] == 400
+    assert srv.post("/v1/completions", {**body, "prompt": [p1, p2], "stream": True})[0] == 400
+
+
+@pytest.mark.parametrize("srv", [(f, 8) for f in ("olmoe", "deepseek_v3", "gpt_oss")], indirect=True,
+                         ids=lambda p: p[0])
+@pytest.mark.parametrize("temp", [0.0, 0.9])
+def test_one_pass_scoring_equals_two_pass(srv, temp):
+    """lm-eval's scoring call is answered in one prefill; it must equal the generate-then-score path ("receipt"
+    forces that path) in every token, logprob and top list."""
+    for p in ([5, 17, 42, 99, 3, 250], [7, 8], [300, 1, 1, 1, 2, 2, 9, 41, 77, 12]):
+        body = {"prompt": p, "temperature": temp, "top_p": 0.9, "seed": 5, "max_tokens": 1, "logprobs": 3,
+                "echo": True, "return_token_ids": True}
+        _, fast = srv.post("/v1/completions", body)
+        _, slow = srv.post("/v1/completions", {**body, "receipt": True})
+        a, b = fast["choices"][0], slow["choices"][0]
+        assert a["token_ids"] == b["token_ids"] and a["text"] == b["text"] and a["finish_reason"] == b["finish_reason"]
+        assert a["logprobs"] == b["logprobs"]
+        assert fast["usage"] == slow["usage"]

@@ -2,6 +2,7 @@
 
   vahana run   MODEL_DIR --prompt "..." [--gpu-budget GB] [--max-tokens N]
   vahana serve MODEL_DIR [--gpu-budget GB] [--port 8000] [--host 127.0.0.1]
+  vahana pull REPO [--dry-run] [--dir DIR]   check a Hub model will run here, then download only what Vahana reads
   vahana check r.json [--logits l.json]      a receipt's format, id and stops without the model (spec: docs/receipt-spec.md)
   vahana canary [--device all] [--json r.json]   every device here: same bits as every other machine? (D7)
   vahana selftest [--device cpu|cuda]        tiny models of 18 families: same bits as the reference H100?
@@ -139,10 +140,18 @@ def _verify(args) -> int:
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    for stream in (sys.stdout, sys.stderr):           # a console that cannot show a character must not crash a run
+        try:                                          # (Windows' cp1252 and emoji, CJK, a stray surrogate, ...)
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     if argv[:1] in (["--version"], ["-V"]):
         from . import __version__
         print(f"vahana {__version__}")
         return 0
+    if argv[:1] == ["pull"]:                          # D3: download only what runs here, after checking it will
+        from .pull import main as pull
+        return pull(argv[1:])
     if argv[:1] == ["check"]:                         # D4: check a receipt without the model (standard library only)
         from .receipt_check import main as check
         return check(argv[1:])

@@ -328,11 +328,33 @@ def _lp_chat(st, tokens, rows) -> dict:
                         for t, (lp, tops) in zip(tokens, rows)]}
 
 
-def _echo_rows(st, prompt, start, k, mode, temp):
-    """Logprobs of prompt[1:]: prompt[1:start] from one prefill of prompt[:start], prompt[start:] as generation would
-    compute them after prompt[:start] (vahana_completion_start)."""
+def _score_one(st, text, req, info):
+    """D6: echo + logprobs + max_tokens 1 (how lm-eval scores) on an attention-only model, in ONE prefill: its rows
+    give every prompt logprob and its last row the one generated token. That row is the same bits generation's
+    prefill computes (rows do not depend on the query length), so the answer equals the two-pass path. None when the
+    request is anything else."""
     from . import logprobs as L
-    head = st.exclusive(lambda: L.prompt_logits(st.model, prompt[:start]))
+    from .receipt import _attention_only
+    if (req.get("max_tokens") != 1 or _flag(req.get("receipt")) or req.get("vahana_completion_start") is not None
+            or req.get("stop") or not _attention_only(st.model)):
+        return None
+    ids = list(text) if isinstance(text, list) else st.tok(text, return_tensors="pt").input_ids[0].tolist()
+    lg = st.exclusive(lambda: L.prompt_logits(st.model, ids, keep_last=True))
+    last = lg[-1:]
+    smp = make_sampler(float(req.get("temperature") or 0), float(req.get("top_p") or 1.0), int(req.get("seed") or 0))
+    t = int(last.argmax(-1)[0]) if smp is None else int(smp(last).view(-1)[0])
+    info.update(prompt_ids=ids, token_ids=[t], logits=last, prompt_rows=lg[:-1])
+    eos = t in st.eos
+    out = "" if eos else st.tok.decode([t], skip_special_tokens=True)
+    return out, ("stop" if eos else "length"), len(ids), 0 if eos else 1, None
+
+
+def _echo_rows(st, prompt, start, k, mode, temp, head=None):
+    """Logprobs of prompt[1:]: prompt[1:start] from one prefill of prompt[:start], prompt[start:] as generation would
+    compute them after prompt[:start] (vahana_completion_start). `head`: those prefill rows, when already computed."""
+    from . import logprobs as L
+    if head is None:
+        head = st.exclusive(lambda: L.prompt_logits(st.model, prompt[:start]))
     rows = L.rows(head, prompt[1:start], k, mode, temp)
     if start < len(prompt):
         tail = st.exclusive(lambda: L.logits_for(st.model, prompt[:start], prompt[start:]))
@@ -380,6 +402,10 @@ def make_server(st: _State, host: str = "127.0.0.1", port: int = 8000) -> Thread
             except (BrokenPipeError, ConnectionResetError):
                 pass
             except Exception as e:  # noqa: BLE001 - report, keep serving
+                import sys
+                import traceback
+                print(f"vahana: 500 on {self.path}: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+                traceback.print_exc(file=sys.stderr)
                 try:
                     self._json(500, {"error": {"message": f"{type(e).__name__}: {str(e)[:300]}"}})
                 except Exception:  # noqa: BLE001
@@ -408,7 +434,8 @@ def make_server(st: _State, host: str = "127.0.0.1", port: int = 8000) -> Thread
                 start = len(p) if start is None else int(start)
                 if not 1 <= start <= len(p):
                     raise ValueError("vahana_completion_start must be between 1 and the prompt length")
-                prow = _echo_rows(st, p, start, k, mode, temp)
+                prow = _echo_rows(st, p, start, k, mode, temp,
+                                  head=info.get("prompt_rows") if start == len(p) else None)
                 ex["logprobs"] = _lp_completions(st, p + toks, prow + rows, first_none=True)
             else:
                 ex["logprobs"] = _lp_completions(st, toks, rows)
@@ -432,11 +459,21 @@ def make_server(st: _State, host: str = "127.0.0.1", port: int = 8000) -> Thread
                     return self._json(400, {"error": {"message": f"chat template unavailable: {str(e)[:200]}"}})
             else:
                 text = req.get("prompt")
-                if isinstance(text, list) and text and all(type(t) is int and t >= 0 for t in text):
-                    pass                                 # D8: a prompt as token ids (no re-tokenization)
-                elif not isinstance(text, str):
-                    return self._json(400, {"error": {"message": "prompt must be a string or a list of token ids "
-                                                                 "(one prompt per request)"}})
+
+                def one(p):
+                    return isinstance(p, str) or (isinstance(p, list) and len(p) > 0 and all(
+                        type(t) is int and t >= 0 for t in p))
+                if (isinstance(text, list) and text and all(isinstance(p, (str, list)) for p in text)
+                        and not all(type(t) is int for t in text)):
+                    if not all(one(p) for p in text):   # D6: several prompts (lm-eval sends [[ids], ...])
+                        return self._json(400, {"error": {"message": "each prompt must be a string or a list of "
+                                                                     "token ids"}})
+                    if _flag(req.get("stream")):
+                        return self._json(400, {"error": {"message": "streaming takes one prompt per request"}})
+                    return self._many(req, text)
+                if not one(text):
+                    return self._json(400, {"error": {"message": "prompt must be a string, a list of token ids, "
+                                                                 "or a list of those"}})
             try:
                 lpo = _lp_opts(req, chat)
             except (TypeError, ValueError) as e:
@@ -445,7 +482,7 @@ def make_server(st: _State, host: str = "127.0.0.1", port: int = 8000) -> Thread
             if req.get("max_tokens") == 0 and not echo:
                 return self._json(400, {"error": {"message": "max_tokens 0 needs echo (scoring a prompt)"}})
             ids_back = _flag(req.get("return_token_ids"))
-            info = {"need_logits": lpo is not None}
+            info = {"need_logits": lpo is not None}             # streaming path; non-streaming builds its own
             rid = ("chatcmpl-" if chat else "cmpl-") + uuid.uuid4().hex[:24]
             created = int(time.time())
             obj = "chat.completion" if chat else "text_completion"
@@ -487,13 +524,8 @@ def make_server(st: _State, host: str = "127.0.0.1", port: int = 8000) -> Thread
                 send("[DONE]")
                 self.wfile.write(b"0\r\n\r\n")
                 return
-            out, finish, n_in, n_out, rec = _run(st, text, req, None, info)
-            if echo:
-                out = (text if isinstance(text, str) else st.tok.decode(info["prompt_ids"])) + out
-            choice = {"index": 0, "message": {"role": "assistant", "content": out}, "finish_reason": finish} \
-                if chat else {"index": 0, "text": out, "finish_reason": finish}
             try:
-                choice.update(self._extras(req, lpo, echo, ids_back, info, chat))
+                choice, n_in, n_out, rec = self._choice(req, text, 0, lpo, echo, ids_back, chat)
             except ValueError as e:
                 return self._json(400, {"error": {"message": str(e)}})
             body = {"id": rid, "object": obj, "created": created, "model": st.name, "choices": [choice],
@@ -501,5 +533,45 @@ def make_server(st: _State, host: str = "127.0.0.1", port: int = 8000) -> Thread
             if rec is not None:
                 body["vahana_receipt"] = rec
             self._json(200, body)
+
+        def _choice(self, req, text, index, lpo, echo, ids_back, chat):
+            info = {"need_logits": lpo is not None}
+            fast = _score_one(st, text, req, info) if (echo and lpo is not None) else None
+            if fast is not None:                     # D6: lm-eval's scoring call in one pass (the same bits)
+                out, finish, n_in, n_out, rec = fast
+            else:
+                out, finish, n_in, n_out, rec = _run(st, text, req, None, info)
+            if echo:
+                out = (text if isinstance(text, str) else st.tok.decode(info["prompt_ids"])) + out
+            if chat:
+                choice = {"index": index, "message": {"role": "assistant", "content": out}, "finish_reason": finish}
+            else:
+                choice = {"index": index, "text": out, "finish_reason": finish}
+            choice.update(self._extras(req, lpo, echo, ids_back, info, chat))
+            return choice, n_in, n_out, rec
+
+        def _many(self, req, prompts):
+            """D6: a list of prompts -> one choice per prompt (choices[i].index = i), each exactly as if alone."""
+            try:
+                lpo = _lp_opts(req, False)
+            except (TypeError, ValueError) as e:
+                return self._json(400, {"error": {"message": str(e)}})
+            echo = _flag(req.get("echo"))
+            if req.get("max_tokens") == 0 and not echo:
+                return self._json(400, {"error": {"message": "max_tokens 0 needs echo (scoring a prompt)"}})
+            choices, n_in, n_out = [], 0, 0
+            for i, p in enumerate(prompts):
+                try:
+                    c, a, b, rec = self._choice(req, p, i, lpo, echo, _flag(req.get("return_token_ids")), False)
+                except ValueError as e:
+                    return self._json(400, {"error": {"message": str(e)}})
+                if rec is not None:
+                    c["vahana_receipt"] = rec
+                choices.append(c)
+                n_in, n_out = n_in + a, n_out + b
+            self._json(200, {"id": "cmpl-" + uuid.uuid4().hex[:24], "object": "text_completion",
+                             "created": int(time.time()), "model": st.name, "choices": choices,
+                             "usage": {"prompt_tokens": n_in, "completion_tokens": n_out,
+                                       "total_tokens": n_in + n_out}})
 
     return ThreadingHTTPServer((host, port), H)
