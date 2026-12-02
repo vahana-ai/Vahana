@@ -17,3 +17,12 @@ form lm-eval sends.
 | B1 | lm-eval 0.4.13 `local-completions` (token-id requests, unmodified) runs against `vahana serve` for a loglikelihood task (arc_easy, 200 questions) and a generation task (gsm8k, 30 questions, greedy) with OLMoE-1B-7B | run below |
 | B2 | Served from the laptop CPU and from its RTX 3050 Ti, every per-question record (each choice's loglikelihood and greedy flag; each generated answer) is identical, so the scores are identical to the last digit | run below (sample hashes) |
 | B3 | Concurrency changes nothing: lm-eval with 4 concurrent requests gives the same per-question records as 1 at a time | run below |
+
+## Results
+
+Pending. A first full run (2026-12-02) was stopped after about three hours, partway through the first of three
+passes, to free the laptop for the 1.5.0 release: on this 16 GB laptop every OLMoE scoring request pages experts in
+from disk (about 5 s per request, roughly 2,600 requests in all). It will be rerun with the protocol above, unchanged.
+What already holds: lm-eval 0.4.13 runs against `vahana serve` unmodified (a 30-question arc_easy check: accuracy
+0.70), and the server's one-pass scoring equals the generate-then-score path in every token and logprob
+(tests/test_logprobs.py).
