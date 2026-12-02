@@ -70,3 +70,11 @@ def test_dry_run_and_unsupported_download_nothing(monkeypatch, capsys):
     calls = _fake(monkeypatch, free_gb=500.0, cfg={"model_type": "llama"})
     assert pull.main(["org/x"]) == 2 and not calls
     assert "NOT SUPPORTED" in capsys.readouterr().out
+
+
+def test_plan_for_a_dense_model_on_a_full_machine():
+    """No expert bytes and no free RAM: the planner used to divide by zero (found with `vahana pull gpt2`)."""
+    from vahana import doctor
+    m = {"expert_bytes": 0, "nonexpert_bytes": 5e8, "active_expert_bytes": 0.0}
+    pl = doctor.plan(m, {"ram_available_gb": 0.5, "gpu": None, "mem_bw_gbs": 20.0}, None, None)
+    assert pl["experts"] == "resident in RAM" and pl["est_tok_s"] > 0

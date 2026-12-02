@@ -92,7 +92,21 @@ def main(argv=None) -> int:
     ap.add_argument("--gpu-budget", type=float, default=None)
     a = ap.parse_args(argv)
     from .doctor import _gb, machine, plan
-    r = remote(a.repo, a.revision)
+    try:
+        r = remote(a.repo, a.revision)
+    except Exception as e:  # noqa: BLE001 - say what went wrong in one line
+        name = type(e).__name__
+        msg = str(e).splitlines()[0][:200] if str(e) else name
+        if "GatedRepo" in name or "401" in msg or "403" in msg:
+            why = "the repo is gated or private: accept its terms on huggingface.co, then `hf auth login`"
+        elif "RepositoryNotFound" in name or "404" in msg:
+            why = "no such repo (check the name)"
+        elif "NotASafetensorsRepo" in name or "safetensors" in msg.lower():
+            why = "the repo has no safetensors weights (Vahana reads safetensors only)"
+        else:
+            why = f"{name}: {msg}"
+        print(f"vahana pull {a.repo}: {why}")
+        return 2
     ok, why = verdict(r["cfg"])
     m, keep = r["model"], r["keep"]
     need = sum(keep.values())

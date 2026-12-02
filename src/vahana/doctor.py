@@ -165,7 +165,7 @@ def plan(m: dict, mc: dict, gpu_budget_gb: float | None, disk_gbs: float | None)
     gpu_gb = min(non_gb, budget) if budget > 0 else 0.0          # the loader fills the GPU, the rest goes to RAM
     cpu_gb = non_gb - gpu_gb
     ram = mc["ram_available_gb"] - cpu_gb - 2.0                   # 2 GB for runtime, KV cache, OS
-    resident = exp_gb <= ram
+    resident = exp_gb <= ram or exp_gb == 0                     # no experts (a dense model): nothing to stream
     hit = 1.0 if resident else max(0.0, ram) / exp_gb             # page-cache hit rate, uniform routing
     bw = (mc.get("mem_bw_gbs") or 20.0) * 0.6                     # the expert kernel's share of peak
     dbw = disk_gbs or 1.5

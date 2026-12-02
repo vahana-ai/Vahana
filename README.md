@@ -35,13 +35,14 @@ vahana selftest                            # about a minute: "18/18 families giv
 ```
 **Then a real model:** run a small MoE model and verify the answer on the CPU.
 ```bash
-hf download allenai/OLMoE-1B-7B-0924 --local-dir models/OLMoE-1B-7B-0924     # 14 GB (pip install huggingface_hub)
+vahana pull allenai/OLMoE-1B-7B-0924 --dry-run   # will it run here, how, how big? (reads only the file headers)
+vahana pull allenai/OLMoE-1B-7B-0924             # 13 GB into models/OLMoE-1B-7B-0924, only the files Vahana reads
 vahana run models/OLMoE-1B-7B-0924 --prompt "The capital of France is" --max-tokens 16 --receipt answer.json
 vahana verify answer.json --model models/OLMoE-1B-7B-0924 --device cpu       # PASS: the same bits on the CPU
 vahana bench  models/OLMoE-1B-7B-0924      # speed and memory on this machine, with an exactness check
 ```
 For a 30B model on a small GPU, use the exact 4-bit checkpoint (16 GB of experts, runs with a 4 GB GPU and 16 GB of RAM):
-`hf download RedHatAI/Qwen3-30B-A3B-quantized.w4a16 --local-dir models/Qwen3-30B-A3B-w4a16`.
+`vahana pull RedHatAI/Qwen3-30B-A3B-quantized.w4a16`.
 
 ## Quick start
 ```bash
@@ -52,6 +53,7 @@ vahana doctor /models/Qwen3-30B-A3B    # what this machine runs, where the weigh
 
 vahana run   /models/Qwen3-30B-A3B --prompt "Explain mixture-of-experts in one paragraph." --chat
 vahana serve /models/Qwen3-30B-A3B --slots 32 --port 8000      # OpenAI-compatible, continuous batching
+vahana serve /models/Qwen3-30B-A3B --prefix-cache              # agents / chat: repeated prefixes skip their prefill
 vahana run   /models/OLMoE-1B-7B-0924 --device cpu --prompt "Hello"   # no GPU: the same tokens, slower
 vahana run   /models/Qwen3-30B-A3B --prompt "$(cat doc.txt) Q: ..." --prefix-cache   # later questions on doc.txt skip its prefill
 ```
@@ -107,7 +109,7 @@ def test_summary(vahana_snapshot):
     assert "printing press" in out.text
 ```
 
-**Exact logprobs for RL and evaluation.** `vahana serve` returns OpenAI-compatible `logprobs` (and `top_logprobs`) that are the same binary64 numbers on every CPU and GPU, accepts prompts as token ids, returns token ids, and scores a finished rollout (`echo` with `max_tokens: 0`) with exactly the logprobs it had at generation time, including on models with linear-attention layers. See [docs/logprobs.md](https://github.com/vahana-ai/Vahana/blob/main/docs/logprobs.md).
+**Exact logprobs for RL and evaluation.** `vahana serve` returns OpenAI-compatible `logprobs` (and `top_logprobs`) that are the same binary64 numbers on every CPU and GPU, accepts prompts as token ids, returns token ids, and scores a finished rollout (`echo` with `max_tokens: 0`) with exactly the logprobs it had at generation time, including on models with linear-attention layers. See [docs/logprobs.md](https://github.com/vahana-ai/Vahana/blob/main/docs/logprobs.md); every server option is in [docs/serving.md](https://github.com/vahana-ai/Vahana/blob/main/docs/serving.md).
 
 ## Results
 Full tables, the machines used, and the misses are in **[docs/benchmarks.md](https://github.com/vahana-ai/Vahana/blob/main/docs/benchmarks.md)**. Highlights (H100 NVL server, and a laptop with an RTX 3050 Ti 4 GB and 15 GB of RAM):
