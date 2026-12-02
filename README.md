@@ -2,6 +2,8 @@
 
 # Vahana
 
+[![Paper DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24743665.svg)](https://doi.org/10.5281/zenodo.24743665)
+
 **Run Mixture-of-Experts models bigger than your GPU, faster than llama.cpp on small GPUs, and verify every answer bit for bit on any other machine.**
 
 - **Qwen3-30B on a 4 GB laptop GPU:** decode 1.57× llama.cpp on real prompts (15.3 vs 9.7 tok/s), first token 2.8× sooner (2.9 vs 8.2 s). Same machine, llama.cpp with Q4_K_M at its best settings, Vahana with a w4a16 checkpoint ([experiment](https://github.com/vahana-ai/Vahana/blob/main/experiments/v15_decode/README.md)).
@@ -184,6 +186,20 @@ Vahana finds the experts by structure (transformers' `experts(hidden, indices, w
 - **CPU kernel:** `src/vahana/csrc/`: `cpu_moe.cpp`, `vt.h`, `pool.h`, `build.py`. A plain shared library with a C ABI, loaded through `_kernel.py`. `osl.py` holds the OS-specific calls.
 - **Earlier research modules** (column tiers, ANS plane, tiered serving) are kept for reference and are not on the default path.
 - **Design:** `docs/design/`. **Evidence:** `experiments/` (M0–M5, P1–P4, v0.3-a … v0.5).
+
+## Paper and citation
+The design and the evaluation are described in *Vahana: Bit-Exact Mixture-of-Experts Inference Across CPUs and GPUs* ([PDF on Zenodo](https://doi.org/10.5281/zenodo.24743665)). If you use Vahana in your work, please cite:
+
+```bibtex
+@misc{b2026vahana,
+  author    = {B, Aditya Sai Teja},
+  title     = {Vahana: Bit-Exact Mixture-of-Experts Inference Across {CPUs} and {GPUs}},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.24743665},
+  url       = {https://doi.org/10.5281/zenodo.24743665}
+}
+```
 
 ## License
 Apache License 2.0; see [LICENSE](https://github.com/vahana-ai/Vahana/blob/main/LICENSE) and [NOTICE](https://github.com/vahana-ai/Vahana/blob/main/NOTICE). Copyright 2026 Aditya Sai Teja B.

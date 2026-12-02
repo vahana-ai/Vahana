@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use Vahana, please cite the paper below."
+title: "Vahana"
+type: software
+authors:
+  - family-names: "B"
+    given-names: "Aditya Sai Teja"
+    orcid: "https://orcid.org/0009-0002-5066-3374"
+    affiliation: "Indraprastha Institute of Information Technology Delhi"
+repository-code: "https://github.com/vahana-ai/Vahana"
+license: Apache-2.0
+version: "1.5.0"
+preferred-citation:
+  type: article
+  title: "Vahana: Bit-Exact Mixture-of-Experts Inference Across CPUs and GPUs"
+  authors:
+    - family-names: "B"
+      given-names: "Aditya Sai Teja"
+      orcid: "https://orcid.org/0009-0002-5066-3374"
+      affiliation: "Indraprastha Institute of Information Technology Delhi"
+  year: 2026
+  month: 12
+  publisher:
+    name: "Zenodo"
+  doi: "10.5281/zenodo.24743665"
+  url: "https://doi.org/10.5281/zenodo.24743665"
